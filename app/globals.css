@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --surface: #f4f5f7;
+  --panel: #ffffff;
+  --edge: #e3e6ec;
+  --edge-strong: #c8cfda;
+  --ink: #171c26;
+  --ink-dim: #525b6b;
+  --ink-faint: #808a9a;
+  --pos: #047857;
+  --pos-dim: #04785718;
+  --neg: #be123c;
+  --neg-dim: #be123c18;
+  --accent: #047857;
+}
+
+.dark {
+  color-scheme: dark;
+  --surface: #0b0d12;
+  --panel: #10131a;
+  --edge: #1e2430;
+  --edge-strong: #2a3242;
+  --ink: #e6e9ef;
+  --ink-dim: #8b93a5;
+  --ink-faint: #5c6474;
+  --pos: #34d399;
+  --pos-dim: #10836030;
+  --neg: #fb7185;
+  --neg-dim: #9f123930;
+  --accent: #34d399;
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-panel: var(--panel);
+  --color-edge: var(--edge);
+  --color-edge-strong: var(--edge-strong);
+  --color-ink: var(--ink);
+  --color-ink-dim: var(--ink-dim);
+  --color-ink-faint: var(--ink-faint);
+  --color-pos: var(--pos);
+  --color-pos-dim: var(--pos-dim);
+  --color-neg: var(--neg);
+  --color-neg-dim: var(--neg-dim);
+  --color-accent: var(--accent);
+}
+
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", monospace;
+}
+
+body {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-feature-settings: "tnum" 1, "ss01" 1;
+}
+
+::selection {
+  background: #34d39933;
+}
+
+/* thin scrollbars to match the terminal feel */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge-strong) transparent;
+}
+
+input[type="range"] {
+  appearance: none;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--edge-strong);
+  outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ink);
+  border: 2px solid var(--surface);
+  cursor: ew-resize;
+}
+input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px #34d39955;
+}
