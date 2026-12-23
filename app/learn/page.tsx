@@ -1,196 +1,138 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Intro } from "@/components/shell";
+import { pageMeta } from "@/lib/meta";
 
-export const metadata: Metadata = {
-  title: "Learn · GammaBoard",
-};
+export const metadata: Metadata = pageMeta(
+  "How to Read the Heatmaps",
+  "Three short ideas that explain why some price levels may slow the market down and others may speed it up."
+);
+
+const WORDS: [string, string, string][] = [
+  ["Slow-Down Level", "call wall", "Strongest slow-down pull."],
+  ["Speed-Up Level", "put wall", "Strongest speed-up pull."],
+  ["Tipping Point", "gamma flip", "Where the total pull switches sides."],
+  ["Pull", "gamma exposure (GEX)", "Trading for each 1% move. The stronger the pull, the stronger the colour."],
+  ["Big Expiry", "OPEX", "A date when many contracts end together."],
+  ["1 Day Left", "0DTE", "Contracts on their last day."],
+];
+
+const LIMITS: [string, string][] = [
+  ["It describes the size of moves, not the direction.", "The heatmaps say how a market may behave near a price, never where it goes next."],
+  ["It relies on one common assumption.", "Calls are counted as slowing moves and puts as speeding them up. Public data does not reveal who holds which side."],
+  ["It opens on one real morning, with modelled contracts.", "Prices were read from a chart of December 23, 2026. The contracts are built to fit that morning’s pattern, and real option data can be loaded on the Price Levels page."],
+];
 
 export default function LearnPage() {
   return (
-    <article className="mx-auto max-w-2xl space-y-12">
-      <header>
-        <h1 className="text-2xl font-medium tracking-tight text-ink">
-          What this board is telling you
-        </h1>
-        <p className="mt-3 text-sm leading-relaxed text-ink-dim">
-          Market makers sell options to the market and hedge the risk with
-          stock. That hedging is mechanical, so when you know roughly what they
-          hold, you know roughly what they must do. Three ideas cover most of
-          it.
-        </p>
-      </header>
+    <>
+      <Intro title="How to Read the Heatmaps" actions={<Link href="/" className="s-btn s-btn-main">See the Price Levels</Link>}>
+        Three short ideas behind the prices that may slow the market or speed it up.
+      </Intro>
 
-      <section className="space-y-3">
-        <h2 className="text-base font-medium text-ink">
-          1. Gamma is the speed of a hedge
-        </h2>
-        <p className="text-sm leading-relaxed text-ink-dim">
-          An option&apos;s delta says how much stock offsets it right now.
-          Gamma says how fast that delta changes as the index moves. A dealer
-          who is long options gains delta as the market rises and loses it as
-          the market falls, and must trade the index in the opposite direction
-          to stay flat. A dealer who is short options has it backwards: the
-          hedge chases the market instead of leaning against it.
-        </p>
-        <p className="text-sm leading-relaxed text-ink-dim">
-          GEX (gamma exposure) just adds this up across every strike, weighted
-          by open interest, to estimate which side dealers are on and how big
-          the mechanical flow is.
-        </p>
-      </section>
+      <div className="grid gap-5 min-[900px]:grid-cols-3">
+        <Idea title="1. Every Option Needs Balancing" picture={<Balance />}>
+          An option is a contract to buy or sell later at a set price. The firms on the other side don’t want to bet, so they trade the market itself to stay balanced. The more contracts at a price, the more they may need to trade near it.
+        </Idea>
+        <Idea title="2. Balancing Slows or Speeds Moves" picture={<Sides />}>
+          Near a slow-down level, firms tend to trade against the move, which may keep swings small. Near a speed-up level, they tend to trade with the move, which may make swings bigger.
+        </Idea>
+        <Idea title="3. Busy Prices Hold On" picture={<Settle />}>
+          Near a strong slow-down level, each push away tends to meet trading that pulls it back. The effect is often strongest just before contracts end, and can fade once they do.
+        </Idea>
+      </div>
 
-      <section className="space-y-3">
-        <h2 className="text-base font-medium text-ink">
-          2. The flip point divides two very different markets
-        </h2>
-        <p className="text-sm leading-relaxed text-ink-dim">
-          Put-heavy strikes sit below the market, call-heavy strikes above.
-          Because gamma concentrates wherever spot is, dealers&apos; net gamma
-          depends on where the index trades: negative down in put territory,
-          positive up among the calls. The level where the sign changes is the
-          gamma flip.
-        </p>
-        <RegimeDiagram />
-        <p className="text-sm leading-relaxed text-ink-dim">
-          Above the flip, dealers are net long gamma: rallies force them to
-          sell and dips force them to buy. Their flow leans against price, so
-          moves stall and chop. Below the flip they are net short gamma:
-          rallies force buying and dips force selling. The same flow now
-          amplifies price, which is why negative-gamma days trend hard and feel
-          slippery.
-        </p>
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="text-base font-medium text-ink">
-          3. Big strikes act like magnets and walls
-        </h2>
-        <p className="text-sm leading-relaxed text-ink-dim">
-          The largest positive-GEX strike (the call wall) and largest
-          negative-GEX strike (the put wall) carry the most hedging pressure.
-          Near a heavy strike in positive gamma, every push away from it gets
-          faded by dealer flow, so price gets pinned, most visibly on
-          expiration days when gamma at that strike is at its peak.
-        </p>
-        <PinDiagram />
-        <p className="text-sm leading-relaxed text-ink-dim">
-          This is also why OPEX matters: when a big monthly expiration rolls
-          off, the OI behind these levels vanishes overnight, dealer hedges
-          unwind, and a market that was pinned can suddenly travel. The OPEX
-          scenario on the dashboard shows it: filter out the monthly bucket and
-          watch the walls shrink and the flip move.
-        </p>
-      </section>
-
-      <section className="space-y-3 border-t border-edge pt-8">
-        <h2 className="text-base font-medium text-ink">Honest limitations</h2>
-        <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-ink-dim">
-          <li>
-            Open interest does not reveal who is long. The call-positive /
-            put-negative convention is a decent prior, not the truth; heavy
-            customer call buying inverts it.
-          </li>
-          <li>
-            This demo runs on a synthetic chain shaped like real SPX
-            positioning (round-number OI, put skew, call walls). A production
-            version needs an OPRA-derived feed.
-          </li>
-          <li>
-            GEX describes mechanical flow, not direction. It says how the
-            market is likely to move, never where.
-          </li>
-        </ul>
-      </section>
-    </article>
+      <div className="mt-5 grid gap-5 pb-10 min-[900px]:grid-cols-[1.35fr_1fr]">
+        <section className="s-card">
+          <h2>Plain Words, Trader Words</h2>
+          <dl className="mt-2">
+            {WORDS.map(([plain, trader, means]) => (
+              <div key={plain} className="grid gap-x-4 border-t border-edge py-3 first:border-0 sm:grid-cols-[136px_1fr_auto]">
+                <dt className="font-semibold">{plain}</dt>
+                <dd className="text-ink-dim">{means}</dd>
+                <dd className="text-sm leading-[22px] text-ink-faint">Traders say “{trader}”</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+        <section className="s-card">
+          <h2>What the Heatmaps Leave Out</h2>
+          <ul className="mt-2">
+            {LIMITS.map(([title, text]) => (
+              <li key={title} className="border-t border-edge py-3 leading-relaxed text-ink-dim [text-wrap:pretty] first:border-0">
+                <b className="block font-semibold text-ink">{title}</b> {text}
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    </>
   );
 }
 
-/* Two small instructional diagrams. Pure geometry, same palette as charts. */
-
-function RegimeDiagram() {
+function Idea({ title, picture, children }: { title: string; picture: React.ReactNode; children: React.ReactNode }) {
   return (
-    <svg
-      viewBox="0 0 640 200"
-      className="w-full rounded-lg border border-edge bg-panel/60"
-      role="img"
-      aria-label="Above the flip dealer hedging dampens moves, below it hedging amplifies them"
-    >
-      <line x1={320} y1={24} x2={320} y2={176} stroke="var(--color-edge-strong)" strokeDasharray="5 4" />
-      <text x={320} y={16} textAnchor="middle" fontSize={11} fontFamily="var(--font-mono)" fill="var(--color-accent)">
-        gamma flip
-      </text>
-
-      {/* left: negative gamma */}
-      <text x={160} y={52} textAnchor="middle" fontSize={12} fill="var(--color-neg)">
-        below flip · short gamma
-      </text>
-      <text x={160} y={70} textAnchor="middle" fontSize={10} fill="var(--color-ink-faint)">
-        hedge trades with the move
-      </text>
-      <line x1={100} y1={120} x2={150} y2={120} stroke="var(--color-ink-dim)" strokeWidth={2} markerEnd="url(#arrow-dim)" />
-      <line x1={160} y1={120} x2={225} y2={120} stroke="var(--color-neg)" strokeWidth={2} markerEnd="url(#arrow-neg)" />
-      <text x={160} y={148} textAnchor="middle" fontSize={10} fill="var(--color-ink-faint)">
-        price move, then dealer flow: same direction
-      </text>
-
-      {/* right: positive gamma */}
-      <text x={480} y={52} textAnchor="middle" fontSize={12} fill="var(--color-pos)">
-        above flip · long gamma
-      </text>
-      <text x={480} y={70} textAnchor="middle" fontSize={10} fill="var(--color-ink-faint)">
-        hedge trades against the move
-      </text>
-      <line x1={420} y1={120} x2={470} y2={120} stroke="var(--color-ink-dim)" strokeWidth={2} markerEnd="url(#arrow-dim)" />
-      <line x1={545} y1={120} x2={490} y2={120} stroke="var(--color-pos)" strokeWidth={2} markerEnd="url(#arrow-pos)" />
-      <text x={480} y={148} textAnchor="middle" fontSize={10} fill="var(--color-ink-faint)">
-        price move, then dealer flow: opposite direction
-      </text>
-
-      <defs>
-        <marker id="arrow-dim" viewBox="0 0 8 8" refX={7} refY={4} markerWidth={6} markerHeight={6} orient="auto">
-          <path d="M0,0L8,4L0,8Z" fill="var(--color-ink-dim)" />
-        </marker>
-        <marker id="arrow-neg" viewBox="0 0 8 8" refX={7} refY={4} markerWidth={6} markerHeight={6} orient="auto">
-          <path d="M0,0L8,4L0,8Z" fill="var(--color-neg)" />
-        </marker>
-        <marker id="arrow-pos" viewBox="0 0 8 8" refX={7} refY={4} markerWidth={6} markerHeight={6} orient="auto">
-          <path d="M0,0L8,4L0,8Z" fill="var(--color-pos)" />
-        </marker>
-      </defs>
-    </svg>
+    <section className="s-card flex flex-col">
+      <div className="mb-4 grid h-[170px] place-items-center rounded-xl bg-[var(--stage)] px-4">{picture}</div>
+      <h2>{title}</h2>
+      <p className="mt-2 leading-relaxed text-ink-dim [text-wrap:pretty]">{children}</p>
+    </section>
   );
 }
 
-function PinDiagram() {
-  return (
-    <svg
-      viewBox="0 0 640 190"
-      className="w-full rounded-lg border border-edge bg-panel/60"
-      role="img"
-      aria-label="Price oscillating toward a high open interest strike as expiration approaches"
-    >
-      {/* the big OI strike */}
-      <line x1={60} y1={95} x2={580} y2={95} stroke="var(--color-accent)" strokeWidth={1} strokeDasharray="5 4" />
-      <text x={70} y={84} fontSize={10} fontFamily="var(--font-mono)" fill="var(--color-accent)">
-        6,800 · heaviest OI strike
-      </text>
+/* Small pictures. HTML text, so words stay readable at any width. */
 
-      {/* decaying oscillation toward the strike */}
-      <path
-        d="M70,40 C120,40 130,150 180,150 C230,150 240,55 290,55 C340,55 350,132 400,132 C450,132 460,72 510,72 C545,72 560,95 580,95"
-        fill="none"
-        stroke="var(--color-ink)"
-        strokeWidth={1.75}
-      />
-      <circle cx={580} cy={95} r={4} fill="var(--color-accent)" />
-      <text x={520} y={170} fontSize={10} fill="var(--color-ink-faint)" textAnchor="middle">
-        expiration
-      </text>
-      <text x={100} y={170} fontSize={10} fill="var(--color-ink-faint)" textAnchor="middle">
-        days before
-      </text>
-      <text x={320} y={30} fontSize={11} fill="var(--color-ink-dim)" textAnchor="middle">
-        every excursion meets opposing hedge flow, so swings decay into the strike
-      </text>
-    </svg>
+function Balance() {
+  return (
+    <div className="w-full max-w-[280px]" role="img" aria-label="Contracts on one side, a firm's own trades on the other, kept level">
+      <div className="flex items-end justify-between gap-3 px-1 text-center text-sm font-semibold">
+        <span className="flex-1 rounded-lg bg-[var(--brand)] py-2.5 text-[var(--on-brand)]">Contracts</span>
+        <span className="flex-1 rounded-lg border-2 border-[var(--brand)] bg-panel py-2 text-brand">Firm’s Trades</span>
+      </div>
+      <div className="mt-1.5 h-1.5 rounded-full bg-edge-strong" />
+      <svg viewBox="0 0 40 24" className="mx-auto h-7 w-12" aria-hidden="true"><path d="M20 0l17 24H3z" fill="var(--s-edge-2)" /></svg>
+    </div>
+  );
+}
+
+function Sides() {
+  const rows = [
+    { name: "Slow-Down Level", bg: "var(--slow-soft)", color: "var(--pos)", text: "text-pos", firm: "Firms Sell", d: "M12 3v18M5 14l7 7 7-7" },
+    { name: "Speed-Up Level", bg: "var(--fast-soft)", color: "var(--neg)", text: "text-neg", firm: "Firms Buy", d: "M12 21V3M5 10l7-7 7 7" },
+  ];
+  return (
+    <div className="grid w-full max-w-[300px] grid-cols-2 gap-2 text-center text-[13px]" role="img" aria-label="When the price rises, firms tend to sell near a slow-down level and buy near a speed-up level">
+      {rows.map((r) => (
+        <div key={r.name} className="rounded-xl px-1 py-3" style={{ background: r.bg }}>
+          <b className={`block text-sm font-semibold ${r.text}`}>{r.name}</b>
+          <div className="mt-2 flex justify-center gap-3">
+            <Arrow d="M12 21V3M5 10l7-7 7 7" color="var(--s-dim)" />
+            <Arrow d={r.d} color={r.color} />
+          </div>
+          <span className="mt-2 block leading-snug text-ink-dim">Price Rises,<br />{r.firm}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Arrow({ d, color }: { d: string; color: string }) {
+  return <svg viewBox="0 0 24 24" className="h-8 w-8" aria-hidden="true"><path d={d} fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+}
+
+function Settle() {
+  return (
+    <div className="w-full max-w-[290px]" role="img" aria-label="A price swinging less and less as it settles near a busy level">
+      <div className="mb-1 flex items-center justify-between text-[13px]">
+        <span className="text-ink-dim">Price</span>
+        <b className="rounded-lg bg-[var(--pos)] px-2.5 py-1 font-semibold text-[var(--on-pos)]">Busy Level</b>
+      </div>
+      <svg viewBox="0 0 290 86" className="block w-full" aria-hidden="true">
+        <path d="M0 43h290" stroke="var(--pos)" strokeWidth="2" strokeDasharray="6 5" />
+        <path d="M2 6c26 0 30 72 60 72s32-62 60-62 30 48 56 48 28-32 50-32 24 11 50 11" fill="none" stroke="var(--brand)" strokeWidth="3" strokeLinecap="round" />
+        <circle cx="280" cy="43" r="6" fill="var(--brand)" stroke="var(--stage)" strokeWidth="3" />
+      </svg>
+      <div className="mt-1 flex justify-between text-[13px] text-ink-dim"><span>Days Before</span><span>Contracts End</span></div>
+    </div>
   );
 }

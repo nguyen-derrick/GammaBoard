@@ -8,9 +8,9 @@
  * we assume dealers are net long the calls customers sold them and net short
  * the puts customers bought, i.e. call open interest contributes POSITIVE
  * dealer gamma and put open interest contributes NEGATIVE dealer gamma.
- * This is the standard naive convention used by public GEX dashboards.
- * It is wrong exactly when customer flow is inverted (e.g. heavy call buying),
- * which is why real desks weight by trade direction data we do not have.
+ * This is the common convention used by public GEX dashboards. It does not
+ * hold when customer flow is inverted (e.g. heavy call buying), which is why
+ * trading desks weight by trade direction data that is not public.
  */
 
 export type OptionSide = "call" | "put";
@@ -150,8 +150,8 @@ export function gexByStrike(chain: ChainRow[], spot: number): StrikeGex[] {
 }
 
 /**
- * Find the gamma flip: the strike level where cumulative GEX (summed from the
- * lowest strike upward) crosses zero. Linear interpolation between the two
+ * The simpler estimate of the flip: the strike level where cumulative GEX
+ * (summed from the lowest strike upward) crosses zero. Linear interpolation between the two
  * bracketing strikes. If the curve crosses more than once, the crossing
  * closest to spot wins; if it never crosses, returns null.
  */
@@ -262,12 +262,12 @@ export function buildProfile(chain: ChainRow[], spot: number): GexProfile {
 // Formatting helpers (used across the UI, kept here so they are tested)
 // ---------------------------------------------------------------------------
 
-/** "$1.24Bn", "-$318M", "$4.1M" */
+/** "$1.2B", "−$318M", "$5K": the one short form used everywhere. */
 export function formatDollars(value: number): string {
-  const sign = value < 0 ? "-" : "";
+  const sign = value < 0 ? "−" : "";
   const abs = Math.abs(value);
-  if (abs >= 1e9) return `${sign}$${(abs / 1e9).toFixed(2)}Bn`;
-  if (abs >= 1e6) return `${sign}$${(abs / 1e6).toFixed(0)}M`;
+  if (abs >= 9.995e8) return `${sign}$${(abs / 1e9).toFixed(1)}B`;
+  if (abs >= 9.995e5) return `${sign}$${(abs / 1e6).toFixed(0)}M`;
   if (abs >= 1e3) return `${sign}$${(abs / 1e3).toFixed(0)}K`;
   return `${sign}$${abs.toFixed(0)}`;
 }

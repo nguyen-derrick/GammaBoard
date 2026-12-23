@@ -1,126 +1,98 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { X } from "@phosphor-icons/react";
 import { useChain } from "./chain-provider";
-import { parseChainCsv } from "@/lib/csv";
+import { parseChainCsv, SAMPLE_CSV } from "@/lib/csv";
 
-const SAMPLE = `expiry,strike,type,open_interest,iv
-0dte,6750,put,4210,0.16
-0dte,6800,call,6120,0.13
-weekly,6900,call,9800,0.12
-monthly,6500,put,15400,0.19`;
-
-export function ImportDialog({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
+export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { setImported } = useChain();
+  const dialog = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState("");
-  const [label, setLabel] = useState("pasted CSV");
+  const [label, setLabel] = useState("My Data");
+  const [price, setPrice] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
 
-  if (!open) return null;
+  useEffect(() => {
+    if (open) dialog.current?.showModal();
+    else dialog.current?.close();
+  }, [open]);
 
   const load = () => {
     const { rows, errors } = parseChainCsv(text);
-    if (rows.length === 0) {
-      setErrors(errors.length ? errors : ["No parseable rows."]);
+    const now = Number(price.replace(/[$,\s]/g, ""));
+    if (price.trim() && !(now > 0)) {
+      setErrors(["Price now needs to be a number above zero."]);
       return;
     }
-    setImported({ label, rows });
+    if (rows.length === 0) {
+      setErrors(errors.length ? errors : ["No rows could be read."]);
+      return;
+    }
+    setImported({
+      label: `${label.trim() || "My Data"}${errors.length ? ` (${rows.length} rows, ${errors.length} skipped)` : ""}`,
+      rows,
+      price: price.trim() ? now : null,
+    });
     setErrors([]);
-    setText("");
     onClose();
+    scrollTo({ top: 0 });
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Import chain CSV"
+    <dialog
+      ref={dialog}
+      className="gb-dialog"
+      aria-labelledby="import-title"
+      onClose={onClose}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div
-        className="w-full max-w-xl rounded-lg border border-edge-strong bg-panel p-5 shadow-2xl shadow-black/50"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-medium text-ink">Import a real chain</h2>
-          <button
-            onClick={onClose}
-            className="text-ink-faint transition-colors hover:text-ink"
-            aria-label="Close"
-          >
-            ×
-          </button>
-        </div>
-
-        <p className="mb-3 text-xs leading-relaxed text-ink-dim">
-          Paste option chain rows as CSV. Required columns:{" "}
-          <code className="font-mono text-ink">strike, type, open_interest</code>
-          . Optional: <code className="font-mono text-ink">expiry</code>{" "}
-          (0dte/weekly/monthly/quarterly or days) and{" "}
-          <code className="font-mono text-ink">iv</code> (0.15 or 15).
-        </p>
-
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={SAMPLE}
-          spellCheck={false}
-          rows={9}
-          className="w-full resize-y rounded-md border border-edge bg-surface p-3 font-mono text-xs text-ink placeholder:text-ink-faint focus-visible:border-accent focus-visible:outline-none"
-        />
-
-        <div className="mt-3 flex items-center gap-3">
-          <label className="flex flex-1 items-center gap-2 text-xs text-ink-faint">
-            Label
-            <input
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              className="flex-1 rounded-md border border-edge bg-surface px-2.5 py-1.5 font-mono text-xs text-ink focus-visible:border-accent focus-visible:outline-none"
-            />
-          </label>
-          <input
-            type="file"
-            accept=".csv,text/csv"
-            className="hidden"
-            id="csv-file"
-            onChange={async (e) => {
-              const file = e.target.files?.[0];
-              if (!file) return;
-              setText(await file.text());
-              setLabel(file.name);
-            }}
-          />
-          <label
-            htmlFor="csv-file"
-            className="cursor-pointer rounded-md border border-edge px-3 py-1.5 text-xs text-ink-dim transition-colors hover:text-ink"
-          >
-            Choose file
-          </label>
-          <button
-            onClick={load}
-            disabled={text.trim().length === 0}
-            className="rounded-md bg-accent px-4 py-1.5 text-xs font-medium text-surface transition-transform active:scale-[0.98] disabled:opacity-40"
-          >
-            Load chain
-          </button>
-        </div>
-
-        {errors.length > 0 && (
-          <ul className="mt-3 space-y-1 rounded-md border border-neg/40 bg-neg-dim p-3 text-xs text-neg">
-            {errors.slice(0, 5).map((err, i) => (
-              <li key={i}>{err}</li>
-            ))}
-            {errors.length > 5 && <li>…and {errors.length - 5} more.</li>}
-          </ul>
-        )}
+      <div className="flex items-center justify-between gap-4">
+        <h2 id="import-title" className="s-h2">Use Your Own Data</h2>
+        <button type="button" onClick={onClose} className="s-theme" aria-label="Close"><X size={18} weight="bold" /></button>
       </div>
-    </div>
+      <p className="s-sub mt-2">
+        Paste option rows as CSV, or choose a file. It needs the columns <b>strike</b>, <b>type</b> and <b>open_interest</b>.
+        Add <b>expiry</b> and <b>iv</b> (expected volatility) if you have them. Nothing leaves your browser.
+      </p>
+
+      <label className="mt-4 block text-sm font-medium" htmlFor="csv-text">Option Rows</label>
+      <textarea
+        id="csv-text" value={text} onChange={(e) => setText(e.target.value)} placeholder={SAMPLE_CSV}
+        spellCheck={false} rows={7} className="gb-field mt-1.5 font-mono !text-sm leading-relaxed"
+      />
+
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <label className="text-sm font-medium">Name
+          <input value={label} onChange={(e) => setLabel(e.target.value)} className="gb-field mt-1.5" maxLength={40} />
+        </label>
+        <label className="text-sm font-medium">Price Now
+          <input value={price} onChange={(e) => setPrice(e.target.value)} className="gb-field mt-1.5" inputMode="decimal" placeholder="Optional" />
+        </label>
+      </div>
+
+      {errors.length > 0 && (
+        <ul role="alert" className="mt-3 rounded-xl bg-[var(--fast-soft)] px-4 py-3 text-sm leading-relaxed text-neg">
+          {errors.slice(0, 5).map((err, i) => <li key={i}>{err}</li>)}
+          {errors.length > 5 && <li>And {errors.length - 5} more.</li>}
+        </ul>
+      )}
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <input
+          type="file" accept=".csv,text/csv" className="peer sr-only" id="csv-file"
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            setText(await file.text());
+            setLabel(file.name.replace(/\.csv$/i, ""));
+            setErrors([]);
+          }}
+        />
+        <label htmlFor="csv-file" className="s-btn cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-brand">Choose a File</label>
+        <button type="button" className="s-btn" onClick={() => { setText(SAMPLE_CSV); setPrice("6800"); setErrors([]); }}>Fill In an Example</button>
+        <button type="button" onClick={load} disabled={text.trim().length === 0} className="s-btn s-btn-main sm:ml-auto">Load Data</button>
+      </div>
+    </dialog>
   );
 }

@@ -220,8 +220,8 @@ describe("buildProfile", () => {
 
 describe("formatDollars", () => {
   it("formats billions, millions, thousands", () => {
-    expect(formatDollars(1_240_000_000)).toBe("$1.24Bn");
-    expect(formatDollars(-318_000_000)).toBe("-$318M");
+    expect(formatDollars(1_240_000_000)).toBe("$1.2B");
+    expect(formatDollars(-318_000_000)).toBe("−$318M");
     expect(formatDollars(4_500)).toBe("$5K");
   });
 });

@@ -1,143 +1,68 @@
 /**
- * Synthetic options chain generator.
+ * The opening data: December 23, 2026 at 10:08 AM in New York.
  *
- * Live chain data (OPRA) is paywalled, so the app ships with a generator that
- * produces realistically shaped open interest: heavy OI at round strikes,
- * put skew below spot, call walls above, several expirations including 0DTE.
- * Everything is seeded so a given ticker + scenario always renders the same
- * chain. Real data can be pasted in as CSV (see csv.ts).
+ * Prices are the real ones from that minute. The contracts are modelled: the
+ * STRENGTH tables say which prices stood out that morning, rounded to a scale
+ * of 10, and modelChain works back to a set of option contracts that gives
+ * that pattern. Full contract data is paywalled, so none of it is stored here.
+ * Real data can be pasted in as CSV (see csv.ts). Tested in chain.test.ts.
  */
 
-import type { ChainRow, ExpiryBucket } from "./gex";
+import { bsGamma, type ChainRow, type ExpiryBucket } from "./gex";
 
 export type TickerId = "SPX" | "SPY" | "QQQ";
-export type ScenarioId = "baseline" | "pin" | "trend" | "opex";
+
+/** When the prices were read. */
+export const AS_OF = "December 23, 2026";
 
 export interface TickerConfig {
   id: TickerId;
+  /** short label for the market picker */
+  short: string;
   name: string;
   spot: number;
+  /** percent from the day before's close */
+  day: number;
   strikeStep: number;
-  /** strikes divisible by this get the biggest OI boost */
-  majorRound: number;
-  minorRound: number;
-  /** overall OI scale so GEX magnitudes look right for the product */
-  oiScale: number;
+  /** strikes divisible by this carry more contracts */
+  round: number;
+  /** average implied volatility */
+  iv: number;
+  /** dollars of pull at a strength of 10 */
+  peak: number;
+  /** the highest price in STRENGTH; the rest follow one step apart */
+  from: number;
 }
 
 export const TICKERS: Record<TickerId, TickerConfig> = {
-  SPX: {
-    id: "SPX",
-    name: "S&P 500 Index",
-    spot: 6800,
-    strikeStep: 25,
-    majorRound: 100,
-    minorRound: 50,
-    oiScale: 2300,
-  },
-  SPY: {
-    id: "SPY",
-    name: "SPDR S&P 500 ETF",
-    spot: 680,
-    strikeStep: 5,
-    majorRound: 10,
-    minorRound: 5,
-    oiScale: 42000,
-  },
-  QQQ: {
-    id: "QQQ",
-    name: "Invesco QQQ Trust",
-    spot: 610,
-    strikeStep: 5,
-    majorRound: 10,
-    minorRound: 5,
-    oiScale: 26000,
-  },
+  SPX: { id: "SPX", short: "S&P 500", name: "S&P 500 Index", spot: 7334.2, day: 0.25, strikeStep: 5, round: 25, iv: 0.125, peak: 2.4e9, from: 7395 },
+  SPY: { id: "SPY", short: "SPY Fund", name: "SPDR S&P 500 ETF", spot: 730.36, day: 0.23, strikeStep: 1, round: 5, iv: 0.125, peak: 1.6e9, from: 742 },
+  QQQ: { id: "QQQ", short: "QQQ Fund", name: "Invesco QQQ Trust", spot: 672.73, day: 0.53, strikeStep: 1, round: 5, iv: 0.17, peak: 9e8, from: 685 },
 };
 
-export interface ScenarioConfig {
-  id: ScenarioId;
-  name: string;
-  blurb: string;
-  /** multiplies put / call OI globally */
-  putMult: number;
-  callMult: number;
-  /** width of the OI bell around spot, as a fraction of spot */
-  clusterWidth: number;
-  /** added to base IV */
-  ivShift: number;
-  /** relative weight per expiry bucket */
-  expiryWeights: Record<ExpiryBucket, number>;
-  /** extra OI spike at the round strike nearest spot (the "pin") */
-  pinBoost: number;
-}
-
-export const SCENARIOS: Record<ScenarioId, ScenarioConfig> = {
-  baseline: {
-    id: "baseline",
-    name: "Baseline",
-    blurb:
-      "A typical positive-gamma tape: OI spread across expiries, modest put skew, spot above the flip.",
-    putMult: 1,
-    callMult: 1,
-    clusterWidth: 0.045,
-    ivShift: 0,
-    expiryWeights: { "0dte": 0.9, weekly: 1, monthly: 1.15, quarterly: 0.55 },
-    pinBoost: 1,
-  },
-  pin: {
-    id: "pin",
-    name: "Positive gamma pin",
-    blurb:
-      "OI stacked at the round strike next to spot. Dealers fade every move, price gets magnetized to the pin.",
-    putMult: 1.05,
-    callMult: 1.35,
-    clusterWidth: 0.022,
-    ivShift: -0.02,
-    expiryWeights: { "0dte": 1.9, weekly: 1.3, monthly: 0.8, quarterly: 0.3 },
-    pinBoost: 3.4,
-  },
-  trend: {
-    id: "trend",
-    name: "Negative gamma trend",
-    blurb:
-      "Heavy downside put OI with spot trading below the flip. Dealer hedging chases price, so moves extend.",
-    putMult: 1.85,
-    callMult: 0.78,
-    clusterWidth: 0.06,
-    ivShift: 0.09,
-    expiryWeights: { "0dte": 1.6, weekly: 1.4, monthly: 1, quarterly: 0.6 },
-    pinBoost: 0.6,
-  },
-  opex: {
-    id: "opex",
-    name: "OPEX unwind",
-    blurb:
-      "Monthly expiration holds most of the OI. Filter it out with the expiry pills to preview the post-OPEX profile.",
-    putMult: 0.95,
-    callMult: 1.1,
-    clusterWidth: 0.05,
-    ivShift: 0.01,
-    expiryWeights: { "0dte": 0.5, weekly: 0.5, monthly: 3.6, quarterly: 0.4 },
-    pinBoost: 1.4,
-  },
+/** Highest price first. Above zero slows moves, below zero speeds them up. */
+const STRENGTH: Record<TickerId, number[]> = {
+  SPX: [4, 5, 0.1, 0.1, -3, -4.5, 0.1, 0, -1.5, 0.5, -8, 1, -0.5, 10, 0.5, 2, -1, 0.2, -0.5, -1.5, -1, 1.5, -1.5, -3, -1],
+  SPY: [0.5, 0.1, 1.5, 0.5, 0.1, 0.2, 0.1, -0.2, -1, -0.5, 1.5, 10, -0.1, -3.5, 1.5, 3.5, 1, 0.5, -0.2, 0.5, -0.1, -0.2, 0, -0.1, 0.2],
+  QQQ: [0.5, 0.2, 0.5, 1, 0.5, 0.1, 1.5, 0.5, -1, -0.1, 8, 10, 8.5, 6.5, -5.5, -4, -5, -0.1, -0.1, -0.5, 0.5, 0.5, 0.5, 0.2, 0.1],
 };
 
-export const EXPIRY_META: Record<
-  ExpiryBucket,
-  { label: string; t: number; ivBump: number }
-> = {
-  "0dte": { label: "0DTE", t: 0.75 / 365, ivBump: 0.03 },
-  weekly: { label: "Weekly", t: 7 / 365, ivBump: 0.01 },
-  monthly: { label: "Monthly", t: 30 / 365, ivBump: 0 },
-  quarterly: { label: "Quarterly", t: 75 / 365, ivBump: -0.01 },
+export const EXPIRY_META: Record<ExpiryBucket, { label: string; t: number; ivBump: number }> = {
+  "0dte": { label: "1 Day", t: 0.75 / 365, ivBump: 0.02 },
+  weekly: { label: "1 Week", t: 7 / 365, ivBump: 0.01 },
+  monthly: { label: "1 Month", t: 30 / 365, ivBump: 0 },
+  quarterly: { label: "1 Quarter", t: 75 / 365, ivBump: -0.005 },
 };
+/** How the pull at one price splits by time left. Near dates carry the most. */
+const SPLIT: Record<ExpiryBucket, number> = { "0dte": 0.46, weekly: 0.27, monthly: 0.18, quarterly: 0.09 };
 
-/** Deterministic PRNG (mulberry32) so chains are stable per ticker+scenario */
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
+/** Strikes are modelled this far from the price, in percent. */
+const SPAN = 3.5;
+
+/** Deterministic dice (mulberry32), so the page is the same on every visit. */
+function dice(seed: string): () => number {
+  let a = [...seed].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
   return () => {
-    a |= 0;
     a = (a + 0x6d2b79f5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
@@ -145,151 +70,43 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-function hashString(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
-/** Base IV with a put-skew smile: higher IV below spot, mild lift far above */
-function smileIv(
-  strike: number,
-  spot: number,
-  base: number,
-  bump: number
-): number {
-  const m = Math.log(strike / spot);
-  const skew = m < 0 ? -1.1 * m : 0.25 * m; // puts richer than calls
-  const iv = base + bump + skew * base * 2.2;
-  return Math.min(1.6, Math.max(0.07, iv));
-}
-
-export interface GeneratedChain {
-  rows: ChainRow[];
-  spot: number;
-  ticker: TickerConfig;
-  scenario: ScenarioConfig;
-}
-
-export function generateChain(
-  tickerId: TickerId,
-  scenarioId: ScenarioId
-): GeneratedChain {
-  const ticker = TICKERS[tickerId];
-  const scenario = SCENARIOS[scenarioId];
-  const rand = mulberry32(hashString(`${tickerId}:${scenarioId}`));
-
-  const { spot, strikeStep, majorRound, minorRound, oiScale } = ticker;
-  const baseIv = tickerId === "QQQ" ? 0.19 : 0.145;
-
-  // Strikes across +/-10% of spot, snapped to the ticker's step
-  const lo = Math.ceil((spot * 0.9) / strikeStep) * strikeStep;
-  const hi = Math.floor((spot * 1.1) / strikeStep) * strikeStep;
-
-  // The pin: round strike nearest spot
-  const pinStrike = Math.round(spot / majorRound) * majorRound;
-  // Call walls above, put shelves below (round levels, deterministic)
-  const callWallStrike =
-    Math.round((spot * 1.02) / majorRound) * majorRound;
-  const putShelfStrike =
-    Math.round((spot * 0.955) / majorRound) * majorRound;
-
+/** Contracts that add up to the day's pattern at the day's price. */
+export function modelChain(id: TickerId): { rows: ChainRow[]; spot: number; ticker: TickerConfig } {
+  const ticker = TICKERS[id];
+  const { spot, strikeStep: step, round, iv, peak, from } = ticker;
+  const rand = dice(id);
   const rows: ChainRow[] = [];
+  const top = Math.floor((spot * (1 + SPAN / 100)) / step) * step;
+  for (let strike = top; strike >= spot * (1 - SPAN / 100); strike -= step) {
+    const away = ((strike - spot) / spot) * 100;
+    const known = STRENGTH[id][(from - strike) / step];
+    // Further out there is no reading, so calls sit above and puts below, thinning with distance.
+    const guess = Math.sign(away) * (strike % round === 0 ? 2.2 : 0.5) * (0.6 + rand() * 0.8) * Math.exp(-Math.abs(away) / 2);
+    const dollars = ((known ?? guess) / 10) * peak;
 
-  for (let strike = lo; strike <= hi; strike += strikeStep) {
-    const dist = (strike - spot) / spot;
-
-    // Bell-shaped base OI around spot, with a floor so the far wings are
-    // never completely empty (they never are in a real chain)
-    const bell = Math.max(
-      Math.exp(-((dist / scenario.clusterWidth) ** 2)),
-      0.04
-    );
-
-    // Round-number magnetism
-    let round = 1;
-    if (strike % majorRound === 0) round = 2.3;
-    else if (strike % minorRound === 0) round = 1.45;
-
-    for (const bucket of Object.keys(EXPIRY_META) as ExpiryBucket[]) {
-      const meta = EXPIRY_META[bucket];
-      const w = scenario.expiryWeights[bucket];
-      if (w <= 0) continue;
-
-      // Calls concentrate at and above spot, puts below. Near-the-money
-      // calls just under spot stay meaningful (overwrites gone ITM), which
-      // is what keeps the flip under spot on a normal positive-gamma day.
-      const callTilt =
-        dist >= 0
-          ? 1 + Math.min(dist / 0.05, 1.6)
-          : Math.max(0.5, 1.05 + dist * 8);
-      const putTilt = dist <= 0 ? 1 + Math.min(-dist / 0.06, 1.6) : 0.4;
-
-      let callOi =
-        oiScale * bell * round * w * callTilt * scenario.callMult;
-      let putOi = oiScale * bell * round * w * putTilt * scenario.putMult;
-
-      // Structural features
-      if (strike === callWallStrike) callOi *= 3.1;
-      if (strike === putShelfStrike) putOi *= 2.7;
-      // Covered calls written at round levels earlier in the rally, now ITM
-      if (dist < 0 && dist > -0.045) {
-        if (strike % majorRound === 0) callOi *= 2.2;
-        else if (strike % minorRound === 0) callOi *= 1.5;
-      }
-      if (strike === pinStrike) {
-        callOi *= scenario.pinBoost;
-        putOi *= scenario.pinBoost * 0.9;
-      }
-
-      // Organic jitter, deterministic per run
-      callOi *= 0.75 + rand() * 0.55;
-      putOi *= 0.75 + rand() * 0.55;
-
-      const iv = smileIv(
-        strike,
-        spot,
-        baseIv + scenario.ivShift,
-        meta.ivBump
-      );
-
-      if (callOi >= 1)
-        rows.push({
-          strike,
-          side: "call",
-          expiry: bucket,
-          t: meta.t,
-          iv,
-          openInterest: Math.round(callOi),
-        });
-      if (putOi >= 1)
-        rows.push({
-          strike,
-          side: "put",
-          expiry: bucket,
-          t: meta.t,
-          iv,
-          openInterest: Math.round(putOi),
-        });
+    // A contract with a day left hardly reacts to a price it cannot get to.
+    const share = (b: ExpiryBucket) => SPLIT[b] * (0.65 + rand() * 0.7) * (b === "0dte" ? Math.exp(-((away / 1.1) ** 2)) : 1);
+    const buckets = (Object.keys(SPLIT) as ExpiryBucket[]).map((b) => ({ b, share: share(b) }));
+    const whole = buckets.reduce((sum, x) => sum + x.share, 0);
+    for (const { b, share: part } of buckets) {
+      const { t, ivBump } = EXPIRY_META[b];
+      const vol = iv + ivBump + Math.max(0, -away) * 0.004;
+      const perContract = bsGamma(spot, strike, vol, t) * 100 * spot * spot * 0.01;
+      const net = (dollars * part) / whole / perContract;
+      // Every price has buyers of both sides. The matching part cancels out.
+      const both = Math.abs(net) * (0.25 + rand() * 0.4) + (peak * 0.004 * SPLIT[b]) / perContract;
+      const add = (side: "call" | "put", count: number) => {
+        if (count >= 1) rows.push({ strike, side, expiry: b, t, iv: vol, openInterest: Math.round(count) });
+      };
+      add("call", both + Math.max(0, net));
+      add("put", both + Math.max(0, -net));
     }
   }
-
-  // The trend scenario places spot below the flip by shifting spot down 2%
-  const effectiveSpot =
-    scenarioId === "trend" ? Math.round(spot * 0.978) : spot;
-
-  return { rows, spot: effectiveSpot, ticker, scenario };
+  return { rows, spot, ticker };
 }
 
 export type ExpiryFilter = "all" | ExpiryBucket;
 
-export function filterByExpiry(
-  rows: ChainRow[],
-  filter: ExpiryFilter
-): ChainRow[] {
-  if (filter === "all") return rows;
-  return rows.filter((r) => r.expiry === filter);
+export function filterByExpiry(rows: ChainRow[], filter: ExpiryFilter): ChainRow[] {
+  return filter === "all" ? rows : rows.filter((r) => r.expiry === filter);
 }

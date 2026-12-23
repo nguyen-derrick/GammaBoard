@@ -1,0 +1,25 @@
+# dependencies
+/node_modules
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# testing
+/coverage
+
+# local env files
+.env*
+!.env.example
+
+# vercel
+.vercel
+
+# logs
+npm-debug.log*
+
+# typescript
+*.tsbuildinfo

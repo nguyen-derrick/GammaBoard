@@ -10,6 +10,19 @@
 
 import type { ChainRow, ExpiryBucket, OptionSide } from "./gex";
 
+export const SAMPLE_CSV = `expiry,strike,type,open_interest,iv
+0dte,6750,put,4210,0.16
+0dte,6800,call,6120,0.13
+weekly,6900,call,9800,0.12
+monthly,6500,put,15400,0.19`;
+
+/** Starting price for imported data when none is given: the middle strike. */
+export function middleStrike(rows: ChainRow[]): number {
+  if (rows.length === 0) return 100;
+  const strikes = [...new Set(rows.map((r) => r.strike))].sort((a, b) => a - b);
+  return strikes[Math.floor(strikes.length / 2)];
+}
+
 export interface CsvResult {
   rows: ChainRow[];
   errors: string[];
@@ -39,7 +52,7 @@ export function parseChainCsv(text: string): CsvResult {
     .filter((l) => l.length > 0);
 
   if (lines.length < 2) {
-    return { rows, errors: ["Need a header row and at least one data row."] };
+    return { rows, errors: ["Add a header row and at least one row of data."] };
   }
 
   const header = lines[0].toLowerCase().split(",").map((h) => h.trim());
@@ -56,7 +69,7 @@ export function parseChainCsv(text: string): CsvResult {
     return {
       rows,
       errors: [
-        "Header must include at least: strike, type, open_interest (expiry and iv optional).",
+        "The header row needs these columns: strike, type, open_interest. The expiry and iv columns are optional.",
       ],
     };
   }
@@ -73,8 +86,8 @@ export function parseChainCsv(text: string): CsvResult {
     if (typeRaw === "call" || typeRaw === "c") side = "call";
     if (typeRaw === "put" || typeRaw === "p") side = "put";
 
-    if (!Number.isFinite(strike) || strike <= 0 || !side || !Number.isFinite(oi)) {
-      errors.push(`Line ${n + 1}: could not parse "${lines[n]}"`);
+    if (!Number.isFinite(strike) || strike <= 0 || !side || !Number.isFinite(oi) || oi < 0) {
+      errors.push(`Line ${n + 1} could not be read: "${lines[n]}"`);
       continue;
     }
 
