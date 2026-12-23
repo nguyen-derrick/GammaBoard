@@ -16,7 +16,7 @@ import {
   strongest,
   visibleRows,
 } from "./heatmap";
-import { pctFrom, zoneOf } from "./levels";
+import { calmIsAbove, pctFrom, zoneOf } from "./levels";
 
 const IDS = Object.keys(TICKERS) as TickerId[];
 const DAYS = Object.keys(SCENARIOS) as ScenarioId[];
@@ -26,6 +26,19 @@ const view = (id: TickerId, day: ScenarioId = "baseline", pct = 0, filter: Expir
   return buildView({ id, name: TICKERS[id].short, base: spot, rows, rowStep: id === "SPX" ? 50 : 5 }, pct, filter);
 };
 const three = (day: ScenarioId, pct = 0, filter: ExpiryFilter = "all") => IDS.map((id) => view(id, day, pct, filter));
+
+describe("marked levels", () => {
+  it("always sit on their own side of the tipping point", () => {
+    for (const day of DAYS)
+      for (const filter of ["all", ...BUCKETS] as ExpiryFilter[])
+        for (const { profile } of three(day, 0, filter)) {
+          if (profile.flip === null) continue;
+          const calm = (s: number) => s >= (profile.flip as number) === calmIsAbove(profile);
+          if (profile.callWall !== null) expect(calm(profile.callWall)).toBe(true);
+          if (profile.putWall !== null) expect(calm(profile.putWall)).toBe(false);
+        }
+  });
+});
 
 describe("cell data", () => {
   it("adds up to the same totals as the profile, for every time-left choice", () => {
@@ -135,7 +148,7 @@ describe("rows on show", () => {
 describe("cell sentence", () => {
   it("says what the pull may do, with no advice", () => {
     expect(explainCell({ gex: 4.38e9, callOi: 1, putOi: 1 }, 6900, 4.38e9)).toBe(
-      "Near 6,900, firms may trade about $4.4 billion against a 1% move, which tends to slow it."
+      "Near 6,900, firms may trade about $4.4B against a 1% move, which tends to slow it."
     );
     expect(explainCell({ gex: -4.2e8, callOi: 1, putOi: 1 }, 6500, 4.38e9)).toContain("may speed it up");
     expect(explainCell({ gex: 1, callOi: 0, putOi: 0 }, 6100, 4e9)).toContain("Very little pull");

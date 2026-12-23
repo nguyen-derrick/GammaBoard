@@ -12,7 +12,7 @@ const WORDS: [string, string, string][] = [
   ["Slow-Down Level", "call wall", "Strongest slow-down pull."],
   ["Speed-Up Level", "put wall", "Strongest speed-up pull."],
   ["Tipping Point", "gamma flip", "Where the pull switches sides."],
-  ["Pull", "gamma exposure (GEX)", "Trading for each 1% move. Stronger pull, deeper color."],
+  ["Pull", "gamma exposure (GEX)", "Trading for each 1% move. The stronger the pull, the stronger the colour."],
   ["Big Expiry", "OPEX", "A date when many contracts end together."],
   ["1 Day Left", "0DTE", "Contracts on their last day."],
 ];
@@ -59,7 +59,7 @@ export default function LearnPage() {
           <h2>What the Heatmaps Leave Out</h2>
           <ul className="mt-2">
             {LIMITS.map(([title, text]) => (
-              <li key={title} className="border-t border-edge py-3 leading-relaxed text-ink-dim first:border-0">
+              <li key={title} className="border-t border-edge py-3 leading-relaxed text-ink-dim [text-wrap:pretty] first:border-0">
                 <b className="block font-semibold text-ink">{title}</b> {text}
               </li>
             ))}
@@ -75,7 +75,7 @@ function Idea({ title, picture, children }: { title: string; picture: React.Reac
     <section className="s-card flex flex-col">
       <div className="mb-4 grid h-[170px] place-items-center rounded-xl bg-[var(--stage)] px-4">{picture}</div>
       <h2>{title}</h2>
-      <p className="mt-2 leading-relaxed text-ink-dim">{children}</p>
+      <p className="mt-2 leading-relaxed text-ink-dim [text-wrap:pretty]">{children}</p>
     </section>
   );
 }

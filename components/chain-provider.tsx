@@ -50,9 +50,9 @@ const FRAME_MS = 50;
 const FRAMES = 80;
 const ease = (t: number) => (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, t)))) / 2;
 /** Down to the target with small pauses on the way, like a real move. */
-const playPath = (target: number) =>
-  Array.from({ length: FRAMES }, (_, i) => {
-    const t = (i + 1) / FRAMES;
+const playPath = (target: number, frames = FRAMES) =>
+  Array.from({ length: frames }, (_, i) => {
+    const t = (i + 1) / frames;
     return target * (t + 0.035 * Math.sin(t * 25) * Math.sin(Math.PI * t));
   });
 /** The first visit: fall, hold at the bottom, recover. */
@@ -61,6 +61,8 @@ const introPath = (target: number) =>
     const n = i + 1;
     return n === FRAMES ? 0 : target * (n <= 54 ? ease(n / 38) : 1 - ease((n - 54) / 26));
   });
+/** A dragged price gets there in ordinary-sized candles, not one giant one. */
+const dragPath = (to: number) => playPath(to, (FRAMES / PLAYED) * Math.min(PLAYED, Math.ceil(Math.abs(to) / 0.42)));
 const TICKER_IDS = Object.keys(TICKERS) as TickerId[];
 
 export function ChainProvider({ children }: { children: ReactNode }) {
@@ -84,7 +86,7 @@ export function ChainProvider({ children }: { children: ReactNode }) {
     stop();
     const next = Math.round(pct * 10) / 10;
     setMoveRaw(next);
-    setSteps(next === 0 ? [] : [next]);
+    setSteps(dragPath(next));
   };
   const setScenario = (s: ScenarioId) => {
     setMove(0);

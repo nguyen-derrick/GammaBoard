@@ -262,12 +262,12 @@ export function buildProfile(chain: ChainRow[], spot: number): GexProfile {
 // Formatting helpers (used across the UI, kept here so they are tested)
 // ---------------------------------------------------------------------------
 
-/** "$1.24Bn", "-$318M", "$4.1M" */
+/** "$1.2B", "−$318M", "$5K": the one short form used everywhere. */
 export function formatDollars(value: number): string {
-  const sign = value < 0 ? "-" : "";
+  const sign = value < 0 ? "−" : "";
   const abs = Math.abs(value);
-  if (abs >= 1e9) return `${sign}$${(abs / 1e9).toFixed(2)}Bn`;
-  if (abs >= 1e6) return `${sign}$${(abs / 1e6).toFixed(0)}M`;
+  if (abs >= 9.995e8) return `${sign}$${(abs / 1e9).toFixed(1)}B`;
+  if (abs >= 9.995e5) return `${sign}$${(abs / 1e6).toFixed(0)}M`;
   if (abs >= 1e3) return `${sign}$${(abs / 1e3).toFixed(0)}K`;
   return `${sign}$${abs.toFixed(0)}`;
 }

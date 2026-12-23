@@ -7,7 +7,7 @@ import type { Pick } from "./heat-panel";
 import type { Range } from "@/lib/drawing";
 import { bands, heatStep, peak, place, sharedLevels } from "@/lib/field";
 import { BUCKETS, COLUMN_LABEL, explainCell, formatCell, heatUnit, MOVE_LIMIT, type MarketView } from "@/lib/heatmap";
-import { calmIsAbove, formatLevel, formatPct, pctFrom, zoneOf } from "@/lib/levels";
+import { calmIsAbove, formatLevel, formatPct, pctFrom, stepAside, zoneOf } from "@/lib/levels";
 
 /** Height on wide screens. Phones use a shorter field through --h. */
 const HEIGHT = 432;
@@ -95,7 +95,7 @@ export function Field({ markets, pick, active, twins, onPick, onHover, onOpen, y
   );
 
   return (
-    <div className="gf" onPointerLeave={() => onHover(null)}>
+    <div className="gf" data-lead={charted === 0 || undefined} onPointerLeave={() => onHover(null)}>
       {panels.map(({ m, list }, i) => (
         <Fragment key={m.id}>
           {bridge(i === 0 ? null : i - 1, i)}
@@ -152,11 +152,7 @@ function Panel({ view, list, filter, agree, y: scale, drawn, charted, onSwap, li
     return b ? [(b.top + b.height / 2) * TIGHT] : [];
   };
   const busy = [priceAt * TIGHT, ...middle(callWall), ...middle(putWall)];
-  const nudge = tipAt === null ? 0
-    : Array.from({ length: 41 }, (_, i) => (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 2).find((d) => {
-        const y = tipAt * TIGHT + d;
-        return y > 10 && y < TIGHT - 10 && busy.every((b) => Math.abs(b - y) >= 21);
-      }) ?? 0;
+  const nudge = tipAt === null ? 0 : stepAside(tipAt * TIGHT, busy, 21, 10, TIGHT - 10);
 
   const stop = pick.market === view.id && list.some((b) => b.row.strike === pick.strike)
     ? { strike: pick.strike, column: counted.find((c) => c === pick.column) ?? counted[0] }

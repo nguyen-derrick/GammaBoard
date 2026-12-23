@@ -5,8 +5,8 @@
  */
 
 import { EXPIRY_META, type ExpiryFilter } from "./chain";
-import { buildProfile, gexByStrike, rowGex, type ChainRow, type ExpiryBucket, type GexProfile, type StrikeGex } from "./gex";
-import { formatLevel, pctFrom } from "./levels";
+import { buildProfile, formatDollars, gexByStrike, rowGex, type ChainRow, type ExpiryBucket, type GexProfile, type StrikeGex } from "./gex";
+import { calmIsAbove, formatLevel, pctFrom } from "./levels";
 
 export const BUCKETS = Object.keys(EXPIRY_META) as ExpiryBucket[];
 export type Column = ExpiryBucket | "total";
@@ -88,14 +88,19 @@ const FAINT = 0.02;
 /**
  * Slow-Down and Speed-Up levels are set at the starting price and hold still
  * while the price moves, so they can be read as fixed marks. Only the colours
- * are worked out again at each new price.
+ * are worked out again at each new price. Each level is looked for on its own
+ * side of the tipping point, so it never contradicts the zone it sits in.
  */
 export function startLevels(rows: ChainRow[], base: number): Pick<GexProfile, "callWall" | "putWall"> {
+  const profile = buildProfile(rows, base);
+  const above = calmIsAbove(profile);
+  const calm = (strike: number) => profile.flip === null || strike >= profile.flip === above;
+  const jumpy = (strike: number) => profile.flip === null || !calm(strike);
   let slow: StrikeGex | null = null;
   let speed: StrikeGex | null = null;
   for (const s of gexByStrike(rows, base)) {
-    if (s.gex > (slow?.gex ?? 0)) slow = s;
-    if (s.gex < (speed?.gex ?? 0)) speed = s;
+    if (s.gex > (slow?.gex ?? 0) && calm(s.strike)) slow = s;
+    if (s.gex < (speed?.gex ?? 0) && jumpy(s.strike)) speed = s;
   }
   const max = Math.max(slow?.gex ?? 0, -(speed?.gex ?? 0));
   const keep = (s: StrikeGex | null) => (s && Math.abs(s.gex) >= max * FAINT ? s.strike : null);
@@ -206,19 +211,11 @@ export function formatCell(value: number, unit: number): string {
   return text === "0.00" ? text : `${value > 0 ? "+" : "−"}${text}`;
 }
 
-/** "$4.4 billion", "$420 million" */
-export function moneyWords(value: number): string {
-  const v = Math.abs(value);
-  if (v >= 9.995e8) return `$${(v / 1e9).toFixed(1)} billion`;
-  if (v >= 9.995e5) return `$${(v / 1e6).toFixed(0)} million`;
-  return `$${Math.round(v).toLocaleString("en-US")}`;
-}
-
 /** One plain sentence for a cell. */
 export function explainCell(cell: Cell, strike: number, max: number): string {
   const at = formatLevel(strike);
   if (heatLevel(cell.gex, max) === 0) return `Very little pull at ${at}, so moves tend to pass straight through.`;
-  const money = moneyWords(cell.gex);
+  const money = formatDollars(Math.abs(cell.gex));
   return cell.gex > 0
     ? `Near ${at}, firms may trade about ${money} against a 1% move, which tends to slow it.`
     : `Near ${at}, firms may trade about ${money} along with a 1% move, which may speed it up.`;

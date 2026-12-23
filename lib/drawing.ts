@@ -70,3 +70,12 @@ export function keepInside({ lo, hi }: Range, min: number, max: number): Range {
   const at = Math.max(min, Math.min(max - span, lo));
   return { lo: at, hi: at + span };
 }
+
+/** The drawings, and what they were before each change. */
+export interface Sketch {
+  now: Drawing[];
+  past: Drawing[][];
+}
+/** A drag is many small changes but one step back, so only its first is remembered. */
+export const change = (s: Sketch, now: Drawing[], step = true): Sketch => ({ now, past: step ? [...s.past, s.now].slice(-60) : s.past });
+export const undo = (s: Sketch): Sketch => (s.past.length === 0 ? s : { now: s.past[s.past.length - 1], past: s.past.slice(0, -1) });

@@ -6,8 +6,9 @@ import { useChain } from "./chain-provider";
 import { AHEAD, candleTime, dayMarks, HISTORY, type Candle } from "@/lib/candles";
 import { keepInside, shift, snap, worthKeeping, zoomRange, type Drawing, type Point, type Range, type Tool } from "@/lib/drawing";
 import { bands, peak, place, REACH } from "@/lib/field";
-import { heatUnit, MOVE_LIMIT, movePrice, type MarketView } from "@/lib/heatmap";
-import { calmIsAbove, direction, formatLevel, formatPct, niceTicks, pctFrom, spread, zoneOf } from "@/lib/levels";
+import { formatDollars } from "@/lib/gex";
+import { MOVE_LIMIT, movePrice, type MarketView } from "@/lib/heatmap";
+import { calmIsAbove, direction, formatLevel, formatPct, niceTicks, pctFrom, spread, stepAside, zoneOf } from "@/lib/levels";
 
 const AXIS_X = 24;
 const AXIS_Y = 54;
@@ -30,7 +31,10 @@ interface Props {
   y: Range;
   setY: (y: Range | null) => void;
   drawings: Drawing[];
-  setDrawings: (d: Drawing[]) => void;
+  /** pass false for the later steps of one drag, so Undo takes it back whole */
+  setDrawings: (d: Drawing[], step?: boolean) => void;
+  /** null when there is nothing to take back */
+  onUndo: (() => void) | null;
   /** the strike being pointed at, here or on the board */
   lit: number | null;
   onHover: (strike: number | null) => void;
@@ -41,10 +45,10 @@ type Drag =
   | { kind: "pan"; x: number; y: number; from: Range; fromY: Range; touch: boolean; moved: boolean }
   | { kind: "draft" }
   | { kind: "price"; y: number; move: number }
-  | { kind: "shape"; at: Point; shape: Drawing; point: number | null };
+  | { kind: "shape"; x: number; y: number; at: Point; shape: Drawing; point: number | null; moved: boolean };
 
 /** Candles with the gamma levels drawn through them, and tools to mark them up. */
-export function PriceChart({ view, week, y, setY, drawings, setDrawings, lit, onHover, onPick }: Props) {
+export function PriceChart({ view, week, y, setY, drawings, setDrawings, onUndo, lit, onHover, onPick }: Props) {
   const { move, setMove, moved, scenario } = useChain();
   const box = useRef<HTMLDivElement>(null);
   const [{ w, h }, setSize] = useState({ w: 540, h: 456 });
@@ -65,8 +69,8 @@ export function PriceChart({ view, week, y, setY, drawings, setDrawings, lit, on
   }, []);
   useEffect(() => setX(null), [scenario]);
 
-  const plotW = w - AXIS_Y;
-  const plotH = h - AXIS_X;
+  const plotW = Math.max(40, w - AXIS_Y);
+  const plotH = Math.max(40, h - AXIS_X);
   const candles = useMemo(() => [...week, ...moved], [week, moved]);
   const home: Range = { lo: HISTORY + AHEAD + 4 - Math.min(HISTORY + AHEAD + 4, plotW / SLOT), hi: HISTORY + AHEAD + 4 };
   const xs = x ?? home;
@@ -98,9 +102,24 @@ export function PriceChart({ view, week, y, setY, drawings, setDrawings, lit, on
   };
   const reset = () => { setX(null); setY(null); };
 
+  // New candles stay in view when the chart is zoomed or moved.
+  const last = candles.length;
+  const before = useRef(last);
+  useEffect(() => {
+    if (last !== before.current && moved.length > 0) {
+      setX((r) => (r && (last + 2 > r.hi || last - 2 < r.lo) ? keepInside({ lo: last + 3 - (r.hi - r.lo), hi: last + 3 }, -6, HISTORY + AHEAD + 16) : r));
+    }
+    before.current = last;
+  }, [last, moved.length]);
+
+  const takeBack = () => {
+    setChosen(null);
+    onUndo?.();
+  };
+
   // Pinching a trackpad zooms and a sideways swipe pans. Plain scrolling still scrolls the page.
-  const live = useRef({ zoom, pan, xs });
-  live.current = { zoom, pan, xs };
+  const live = useRef({ zoom, pan, xs, tool, takeBack, canUndo: onUndo !== null });
+  live.current = { zoom, pan, xs, tool, takeBack, canUndo: onUndo !== null };
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -114,8 +133,27 @@ export function PriceChart({ view, week, y, setY, drawings, setDrawings, lit, on
         live.current.pan(live.current.xs, null, -e.deltaX, 0);
       }
     };
+    // Browsers ignore touch-action inside an SVG, so a finger on the price or a
+    // drawing has to claim the touch here, or the page would scroll instead.
+    const onTouch = (e: TouchEvent) => {
+      const on = e.target as Element;
+      if (on.closest("button")) return;
+      if (live.current.tool !== "move" || on.closest("[data-shape], [data-price]")) e.preventDefault();
+    };
+    const onUndoKey = (e: globalThis.KeyboardEvent) => {
+      const typing = (e.target as Element).closest?.("input:not([type=radio]), textarea, dialog");
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== "z" || typing || !live.current.canUndo) return;
+      e.preventDefault();
+      live.current.takeBack();
+    };
     el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
+    el.addEventListener("touchstart", onTouch, { passive: false });
+    window.addEventListener("keydown", onUndoKey);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("touchstart", onTouch);
+      window.removeEventListener("keydown", onUndoKey);
+    };
   }, []);
 
   const spot = (e: { clientX: number; clientY: number }) => {
@@ -126,7 +164,7 @@ export function PriceChart({ view, week, y, setY, drawings, setDrawings, lit, on
     const v = atY(at.y);
     return { x: atX(at.x), y: sticky ? snap(v, [...marks, move], (7 / plotH) * (y.hi - y.lo)) : v };
   };
-  const save = (shape: Drawing) => setDrawings(drawings.map((d) => (d.id === shape.id ? shape : d)));
+  const save = (shape: Drawing, step: boolean) => setDrawings(drawings.map((d) => (d.id === shape.id ? shape : d)), step);
 
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
@@ -150,7 +188,7 @@ export function PriceChart({ view, week, y, setY, drawings, setDrawings, lit, on
       const shape = drawings.find((d) => d.id === hit.dataset.shape);
       if (!shape) return;
       setChosen(shape.id);
-      drag.current = { kind: "shape", at: point(at, false), shape, point: hit.dataset.point === undefined ? null : Number(hit.dataset.point) };
+      drag.current = { kind: "shape", ...at, at: point(at, false), shape, point: hit.dataset.point === undefined ? null : Number(hit.dataset.point), moved: false };
     } else {
       drag.current = { kind: "pan", ...at, from: xs, fromY: y, touch: e.pointerType === "touch", moved: false };
     }
@@ -194,12 +232,15 @@ export function PriceChart({ view, week, y, setY, drawings, setDrawings, lit, on
         return { ...d, points: [d.points[0], p] };
       });
     } else {
+      if (!now.moved && Math.hypot(at.x - now.x, at.y - now.y) < 3) return;
+      const first = !now.moved;
+      now.moved = true;
       const { shape, point: which } = now;
       const to = point(at, false);
       const points = which === null
         ? shift(shape.points, to.x - now.at.x, to.y - now.at.y)
         : shape.points.map((p, i) => (i === which ? point(at) : p));
-      save({ ...shape, points: shape.tool === "level" ? [{ ...points[0], y: point(at).y }] : points });
+      save({ ...shape, points: shape.tool === "level" ? [{ ...points[0], y: point(at).y }] : points }, first);
     }
   };
 
@@ -233,7 +274,7 @@ export function PriceChart({ view, week, y, setY, drawings, setDrawings, lit, on
     if (e.target !== e.currentTarget) return;
     const shape = drawings.find((d) => d.id === chosen);
     const step = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
-    if (step && shape) save({ ...shape, points: shift(shape.points, step[0], step[1] * 0.1) });
+    if (step && shape) save({ ...shape, points: shift(shape.points, step[0], step[1] * 0.1) }, !e.repeat);
     else if (step) pan(xs, y, -step[0] * 30, step[1] * 24);
     else if (e.key === "+" || e.key === "=") zoom(0.8);
     else if (e.key === "-") zoom(1.25);
@@ -264,13 +305,15 @@ export function PriceChart({ view, week, y, setY, drawings, setDrawings, lit, on
     { kind: "slow", name: "Slow-Down", strike: callWall },
     { kind: "tip", name: "Tipping Point", strike: flip },
     { kind: "speed", name: "Speed-Up", strike: putWall },
-  ].flatMap((l) => (l.strike === null || py(pct(l.strike)) < 6 || py(pct(l.strike)) > plotH - 6 ? [] : [{ ...l, y: py(pct(l.strike)), away: pctFrom(view.spot, l.strike) }]));
-  // Names sit just above their line, or just below when the price or a higher level is in the way.
+  ].flatMap((l) => (l.strike === null || py(pct(l.strike)) < 6 || py(pct(l.strike)) > plotH - 6 ? [] : [{ ...l, strike: l.strike, y: py(pct(l.strike)), away: pctFrom(view.spot, l.strike) }]));
+  // Names sit just above their line, or just below when that side is clearer.
+  const NAME_W = 158;
+  const crowd = (from: number, to: number, self: number) =>
+    [priceY, ...named.flatMap((o) => (o.y === self ? [] : [o.y]))].filter((t) => t > from && t < to).length * 100 +
+    (from < 0 || to > plotH ? 1000 : 0) +
+    candles.filter((c, i) => px(i + 0.5) > 4 && px(i + 0.5) < NAME_W && py(c.high) < to && py(c.low) > from).length;
   const nameY = spread(
-    named.map((l) => {
-      const taken = [priceY, ...named.flatMap((o) => (o !== l && o.y <= l.y ? [o.y] : []))];
-      return taken.some((t) => l.y - t > 2 && l.y - t < 26) ? l.y + 16 : l.y - 15;
-    }),
+    named.map((l) => (crowd(l.y + 5, l.y + 26, l.y) < crowd(l.y - 26, l.y - 5, l.y) ? l.y + 16 : l.y - 15)),
     19, 12, plotH - 12
   );
 
@@ -281,22 +324,43 @@ export function PriceChart({ view, week, y, setY, drawings, setDrawings, lit, on
   const picked = drawings.find((d) => d.id === chosen);
   const litY = lit === null ? null : py(pct(lit));
 
+  // The marked levels keep their numbers on the axis unless the price is there.
+  const walls = named.flatMap((l) => (l.kind !== "tip" && Math.abs(l.y - priceY) > 20 ? [{ ...l, at: l.y }] : []));
+  const onAxis = [...walls, ...named.flatMap((l) => {
+    if (l.kind !== "tip") return [];
+    const at = l.y + stepAside(l.y, [priceY, ...walls.map((o) => o.y)], 22, 10, plotH - 10);
+    return Math.abs(at - priceY) < 20 ? [] : [{ ...l, at }];
+  })];
+
   /** The key rows, running on into the boards. */
   const marked = (width: number) => ([["slow", callWall], ["speed", putWall]] as const).map(([kind, strike]) => {
     const b = rowOf(strike);
     return b && <rect key={kind} className="pc-band" data-kind={kind} y={b.top * plotH} width={width} height={b.height * plotH} />;
   });
 
+  // Drawing labels take the first free spot, so they never sit on a level's name.
+  const used: [number, number, number, number][] = named.map((_, i) => [4, nameY[i] - 10, NAME_W + 4, nameY[i] + 10]);
+  const settle = (text: string, spots: [number, number][]) => {
+    const wide = text.length * 7.6;
+    const free = spots.find(([x, y]) => x - wide > 0 && x < plotW && y > 14 && y < plotH - 4 &&
+      used.every(([l, t, r, b]) => x < l || x - wide > r || y + 4 < t || y - 12 > b));
+    const [x, y] = free ?? [near(spots[0][0], wide, plotW - 4), near(spots[0][1], 14, plotH - 4)];
+    used.push([x - wide, y - 12, x, y + 4]);
+    return { x, y, text };
+  };
   const shapeLabel = (d: Drawing): { x: number; y: number; text: string } | null => {
     const [a, b] = [toPx(d.points[0]), toPx(d.points[d.points.length - 1])];
     if (d.tool === "level") {
       const gap = pctFrom(view.spot, priceAt(d.points[0].y));
-      return { x: plotW - 8, y: a[1] - 7, text: `${formatLevel(priceAt(d.points[0].y))}  ${arrow(gap)}${formatPct(gap)}` };
+      const right = plotW - 8;
+      return settle(`${formatLevel(priceAt(d.points[0].y))}  ${arrow(gap)}${formatPct(gap)}`, [[right, a[1] - 7], [right, a[1] + 17], [right - 130, a[1] - 7], [right - 130, a[1] + 17]]);
     }
     if (d.tool === "pen") return null;
     const size = pctFrom(priceAt(d.points[0].y), priceAt(d.points[1].y));
-    if (d.tool === "line") return { x: near(b[0] + 6, 60, plotW - 8), y: near(b[1] - 8, 14, plotH - 4), text: `${arrow(size)}${formatPct(size)}` };
-    return { x: Math.max(a[0], b[0]) - 6, y: near(Math.min(a[1], b[1]) + 17, 14, plotH - 4), text: `${arrow(size)}${formatPct(size)}` };
+    const text = `${arrow(size)}${formatPct(size)}`;
+    if (d.tool === "line") return settle(text, [[b[0] + 6, b[1] - 9], [b[0] + 6, b[1] + 19], [b[0] + 66, b[1] + 4], [a[0] + 6, a[1] + 19], [a[0] + 6, a[1] - 9]]);
+    const [side, over, under] = [Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+    return settle(text, [[side, over - 7], [side, under + 17], [side + 66, (over + under) / 2 + 4], [side - 6, over + 17]]);
   };
   const drawShape = (d: Drawing): ReactNode => {
     const p = d.points.map(toPx);
@@ -340,7 +404,7 @@ export function PriceChart({ view, week, y, setY, drawings, setDrawings, lit, on
           <button type="button" onClick={reset} disabled={x === null}>Fit</button>
         </div>
       </div>
-      <p className="pc-info num">
+      <p className="pc-info num" data-tool={at ? undefined : tool}>
         {at ? (
           <><b>{candleTime(readAt)}</b> Open {formatLevel(priceAt(read.open))} <i>High {formatLevel(priceAt(read.high))}</i> <i>Low {formatLevel(priceAt(read.low))}</i> Close {formatLevel(priceAt(read.close))} {arrow(change)}{formatPct(change)}</>
         ) : tool !== "move" ? { line: "Drag to draw a line.", level: "Tap a price. It crosses all three boards.", box: "Drag to mark an area.", pen: "Draw freely on the chart." }[tool]
@@ -350,7 +414,7 @@ export function PriceChart({ view, week, y, setY, drawings, setDrawings, lit, on
         {TOOLS.map(([id, name, Icon]) => (
           <button key={id} type="button" aria-pressed={tool === id} onClick={() => setTool(id)}><Icon size={19} weight={tool === id ? "bold" : "regular"} aria-hidden />{name}</button>
         ))}
-        <button type="button" disabled={drawings.length === 0} onClick={() => { setDrawings(drawings.slice(0, -1)); setChosen(null); }}><ArrowUUpLeft size={19} aria-hidden />Undo</button>
+        <button type="button" disabled={onUndo === null} onClick={takeBack}><ArrowUUpLeft size={19} aria-hidden />Undo</button>
         <button type="button" disabled={drawings.length === 0} onClick={() => { setDrawings([]); setChosen(null); }}><Trash size={19} aria-hidden />Clear</button>
       </div>
       <div
@@ -395,9 +459,7 @@ export function PriceChart({ view, week, y, setY, drawings, setDrawings, lit, on
               const b = rowOf(strike);
               const gex = b?.row.total.gex ?? 0;
               if (!b || gex === 0 || gex > 0 !== (kind === "slow")) return null;
-              const { size, word } = heatUnit(Math.abs(gex));
-              const n = Math.abs(gex) / size;
-              return <text key={kind} className="pc-pull" data-kind={kind} x={plotW - (Math.abs(gex) / total) ** 0.7 * barRoom - 6} y={(b.top + b.height / 2) * plotH + 4.5} textAnchor="end">${n < 9.95 ? n.toFixed(1) : n.toFixed(0)}{word[0].toUpperCase()}</text>;
+              return <text key={kind} className="pc-pull" data-kind={kind} x={plotW - (Math.abs(gex) / total) ** 0.7 * barRoom - 6} y={(b.top + b.height / 2) * plotH + 4.5} textAnchor="end">{formatDollars(Math.abs(gex))}</text>;
             })}
             {drawings.map(drawShape)}
             {draft && drawShape(draft)}
@@ -405,8 +467,14 @@ export function PriceChart({ view, week, y, setY, drawings, setDrawings, lit, on
           </g>
           {ticks.map((t) => {
             const ty = py(pct(t));
-            return ty > 8 && ty < plotH - 6 && Math.abs(ty - priceY) > 18 && <text key={t} className="pc-tick" x={plotW + 7} y={ty + 4.5}>{formatLevel(t)}</text>;
+            return ty > 8 && ty < plotH - 6 && [priceY, ...onAxis.map((l) => l.at)].every((t2) => Math.abs(ty - t2) > 18) && <text key={t} className="pc-tick" x={plotW + 7} y={ty + 4.5}>{formatLevel(t)}</text>;
           })}
+          {onAxis.map((l) => (
+            <g key={l.kind} className="pc-level" data-kind={l.kind}>
+              {l.kind === "tip" && <rect x={plotW + 3} y={l.at - 10} width={AXIS_Y - 6} height={20} rx={6} />}
+              <text x={l.kind === "tip" ? plotW + AXIS_Y / 2 : plotW + 7} y={l.at + 4.5} textAnchor={l.kind === "tip" ? "middle" : "start"}>{formatLevel(l.strike)}</text>
+            </g>
+          ))}
           {dayMarks.map((d) => {
             const dx = px(d.at);
             return dx > -4 && dx < plotW - 26 && <text key={d.label} className="pc-tick" x={Math.max(0, dx) + 4} y={plotH + 17}>{d.label}</text>;

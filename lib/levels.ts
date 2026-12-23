@@ -105,9 +105,9 @@ export function niceTicks(min: number, max: number, count: number): number[] {
   return ticks;
 }
 
-/** Axis labels: "$4Bn", "$500M". */
+/** Axis labels: "$4B", "$500M". */
 export function shortDollars(v: number): string {
-  return formatDollars(v).replace(/\.0+(?=Bn)/, "").replace(/(\.\d)0(?=Bn)/, "$1").replace("-", "−");
+  return formatDollars(v).replace(".0B", "B");
 }
 
 /**
@@ -146,4 +146,13 @@ export function spread(
     for (let k = 0; k < g.count; k++, rank++) out[order[rank].i] = base + rank * gap;
   }
   return out;
+}
+
+/** The smallest nudge that keeps a label clear of others, or 0 when there is no room. */
+export function stepAside(at: number, busy: number[], gap: number, min: number, max: number): number {
+  for (let i = 0; i <= 40; i++) {
+    const d = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 2;
+    if (at + d > min && at + d < max && busy.every((b) => Math.abs(b - at - d) >= gap)) return d;
+  }
+  return 0;
 }

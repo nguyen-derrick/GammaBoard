@@ -17,7 +17,7 @@ import { Readout, twins } from "./readout";
 import { SourceNote } from "./source-note";
 import type { TickerId } from "@/lib/chain";
 import { weekSoFar } from "@/lib/candles";
-import { readDrawings, type Drawing, type Range } from "@/lib/drawing";
+import { change, readDrawings, undo, type Drawing, type Range, type Sketch } from "@/lib/drawing";
 import { agreementText, frame, sharedLevels, verdict } from "@/lib/field";
 import { strongest, type MarketView } from "@/lib/heatmap";
 import { pctFrom } from "@/lib/levels";
@@ -40,7 +40,7 @@ export function Board() {
   // A pick can point at a market or strike that a new data set does not have.
   const known = (p: Pick | null) =>
     p && markets.some((m) => m.id === p.market && m.heat.some((r) => r.strike === p.strike)) ? p : null;
-  const shown = known(hovered) ?? known(picked) ?? startOn(markets[0]);
+  const shown = known(hovered) ?? known(picked) ?? startOn(current);
   const only = imported ? markets[0] : null;
   const { title, mood } = verdict(markets);
   const agree = only ? "" : agreementText(sharedLevels(markets));
@@ -59,13 +59,14 @@ export function Board() {
   // Follow the price when a move takes it out of view.
   const y = { lo: Math.min(wide.lo, move - 0.7), hi: Math.max(wide.hi, move + 0.7) };
 
-  const [drawings, setDrawings] = useState<Drawing[]>([]);
+  const [sketch, setSketch] = useState<Sketch>({ now: [], past: [] });
+  const drawings = sketch.now;
   useEffect(() => {
-    try { setDrawings(readDrawings(localStorage.getItem(DRAWINGS))); } catch { /* storage is off, so drawings last for this visit */ }
+    try { setSketch({ now: readDrawings(localStorage.getItem(DRAWINGS)), past: [] }); } catch { /* storage is off, so drawings last for this visit */ }
   }, []);
-  const keepDrawings = (list: Drawing[]) => {
-    setDrawings(list);
-    try { localStorage.setItem(DRAWINGS, JSON.stringify(list)); } catch { /* as above */ }
+  const keep = (next: Sketch) => {
+    setSketch(next);
+    try { localStorage.setItem(DRAWINGS, JSON.stringify(next.now)); } catch { /* as above */ }
   };
 
   const openMarket = (id: string) => {
@@ -79,7 +80,7 @@ export function Board() {
       <div className="gb-hero">
         <div>
           <h1>{title.split(" ").slice(0, -1).join(" ")} <span data-word={title.split(" ").pop()}>{title.split(" ").pop()}</span></h1>
-          <p>{only ? "GammaBoard reads your option data" : "GammaBoard pairs a price chart with three gamma heatmaps"} to find where moves may slow down or speed up. <SourceNote /></p>
+          <p>GammaBoard {only ? "reads your option data to find" : <><span className="gb-wide">pairs a price chart with three gamma heatmaps to find</span><span className="gb-slim">finds</span></>} where moves may slow down or speed up. <SourceNote /></p>
         </div>
         {!only && <PlayButton />}
         <Spoken text={`${title}. ${agree}`} />
@@ -109,7 +110,9 @@ export function Board() {
           </div>
           <div className="gb-desk">
             <PriceChart
-              view={current} week={week} y={y} setY={setHeld} drawings={drawings} setDrawings={keepDrawings}
+              view={current} week={week} y={y} setY={setHeld} drawings={drawings}
+              setDrawings={(list, step) => keep(change(sketch, list, step))}
+              onUndo={sketch.past.length > 0 ? () => keep(undo(sketch)) : null}
               lit={active ? (shown.market === current.id ? shown.strike : twins(markets, shown, 0)[current.id]) : null}
               onHover={(strike) => setHovered(strike === null ? null : { market: current.id, strike, column: "total" })}
               onPick={(strike) => setPicked({ market: current.id, strike, column: "total" })}
@@ -117,7 +120,7 @@ export function Board() {
             <Field
               markets={markets} pick={shown} active={active} twins={twins(markets, shown, 0)}
               onPick={setPicked} onHover={setHovered} onOpen={openMarket}
-              y={y} onChart={current.id} onSwap={(id) => setTicker(id as TickerId)}
+              y={y} onChart={current.id} onSwap={(id) => { setTicker(id as TickerId); setPicked(null); }}
               drawn={drawings.flatMap((d) => (d.tool === "level" ? [d.points[0].y] : []))}
             />
           </div>

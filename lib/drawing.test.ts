@@ -1,5 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { keepInside, readDrawings, shift, snap, worthKeeping, zoomRange } from "./drawing";
+import { change, keepInside, readDrawings, shift, snap, undo, worthKeeping, type Drawing, zoomRange } from "./drawing";
+
+describe("undo", () => {
+  const at = (id: string, y: number): Drawing => ({ id, tool: "level", points: [{ x: 0, y }] });
+  it("takes back a resize, a delete and a clear, one at a time", () => {
+    let s = change({ now: [], past: [] }, [at("a", 1)]);
+    s = change(s, [at("a", 1), at("b", 2)]);
+    // one drag: the first step is remembered, the rest are not
+    s = change(s, [at("a", 1.1), at("b", 2)]);
+    s = change(s, [at("a", 1.9), at("b", 2)], false);
+    s = change(s, [at("b", 2)]);
+    s = change(s, []);
+    s = undo(s);
+    expect(s.now).toEqual([at("b", 2)]);
+    s = undo(s);
+    expect(s.now).toEqual([at("a", 1.9), at("b", 2)]);
+    s = undo(s);
+    expect(s.now).toEqual([at("a", 1), at("b", 2)]);
+    expect(undo(undo(undo(undo(s)))).now).toEqual([]);
+  });
+});
 
 describe("drawing", () => {
   it("snaps to the nearest mark in reach", () => {

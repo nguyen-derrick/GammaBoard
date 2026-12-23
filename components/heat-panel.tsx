@@ -44,7 +44,7 @@ export function HeatPanel({ view, rows: count, step, pick, twin, onPick, onHover
   const rows = visibleRows(view, count, step);
   const top = strongest(view);
   const max = Math.abs(top?.total.gex ?? 0);
-  const unit = heatUnit(max).size;
+  const { size: unit, word } = heatUnit(max);
   const items = gridItems(rows, spot, flip);
   const calmAbove = calmIsAbove(profile);
   const counted = (c: Column) => c === "total" || expiryFilter === "all" || expiryFilter === c;
@@ -192,6 +192,7 @@ export function HeatPanel({ view, rows: count, step, pick, twin, onPick, onHover
         <h3>{name}</h3>
         <p className="num">{formatLevel(spot)}</p>
         <span className="hm-badge" data-zone={zone}>{zone === "calm" ? "Calm" : "Jumpy"}</span>
+        {large && <span className="hm-unit">Pull in $ {word[0].toUpperCase() + word.slice(1)}</span>}
         {onOpen && (
           <button
             type="button"

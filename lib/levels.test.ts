@@ -110,8 +110,8 @@ describe("percent labels", () => {
 
 describe("shortDollars", () => {
   it("drops zeros that add nothing", () => {
-    expect(shortDollars(4e9)).toBe("$4Bn");
-    expect(shortDollars(-2.5e9)).toBe("−$2.5Bn");
+    expect(shortDollars(4e9)).toBe("$4B");
+    expect(shortDollars(-2.5e9)).toBe("−$2.5B");
     expect(shortDollars(5e8)).toBe("$500M");
   });
 });

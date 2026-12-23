@@ -2,7 +2,8 @@
 
 import type { Pick } from "./heat-panel";
 import { Pct } from "./pct";
-import { COLUMN_LABEL, explainCell, heatLevel, moneyWords, sameDistance, strongest, type HeatRow, type MarketView } from "@/lib/heatmap";
+import { COLUMN_LABEL, explainCell, heatLevel, sameDistance, strongest, type HeatRow, type MarketView } from "@/lib/heatmap";
+import { formatDollars } from "@/lib/gex";
 import { pctFrom } from "@/lib/levels";
 
 /** One plain sentence and the facts for the cell being pointed at. */
@@ -18,7 +19,7 @@ export function Readout({ markets, pick }: { markets: MarketView[]; pick: Pick }
         <b>{view.name}{pick.column !== "total" && `, ${COLUMN_LABEL[pick.column]}`}:</b> {explainCell(cell, row.strike, max)}
       </p>
       <dl className="num">
-        <div><dt>Pull</dt><dd>{cell.gex > 0 ? "+" : cell.gex < 0 ? "−" : ""}{moneyWords(cell.gex)}</dd></div>
+        <div><dt>Pull</dt><dd>{cell.gex > 0 && "+"}{formatDollars(cell.gex)}</dd></div>
         <div><dt>From Price</dt><dd><Pct price={view.spot} level={row.strike} color="var(--s-ink)" /></dd></div>
         <div><dt>Open Calls</dt><dd>{cell.callOi.toLocaleString("en-US")}</dd></div>
         <div><dt>Open Puts</dt><dd>{cell.putOi.toLocaleString("en-US")}</dd></div>
