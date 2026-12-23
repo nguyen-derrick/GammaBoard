@@ -135,6 +135,7 @@ export function ChainProvider({ children }: { children: ReactNode }) {
   const play = () => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setMove(target);
+      setSteps(playPath(target));
       return;
     }
     run(playPath(target));
