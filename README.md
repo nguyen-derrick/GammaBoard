@@ -1,6 +1,6 @@
 # GammaBoard
 
-A price chart to draw on, with three gamma heatmaps beside it on the same scale. It marks the prices where moves may slow down or speed up, in plain language. Built by [Derrick Nguyen](https://derricknguyen.vercel.app/).
+A price chart to draw on, with three gamma heatmaps beside it on the same scale and a forecast to June 2027. It marks where calls and puts pull the market, in plain language. Built by [Derrick Nguyen](https://derricknguyen.vercel.app/).
 
 **Live:** https://gammaboard.vercel.app
 
@@ -8,9 +8,10 @@ It opens on the morning of December 23, 2026 in the S&P 500, SPY and QQQ. Prices
 
 ## What It Does
 
-- **Price Chart** (home): S&P 500 candles, one a minute from 9:30 to 10:08 AM, with the Slow-Down and Speed-Up levels drawn through them. Drag to pan, pinch or use the buttons to zoom.
+- **Price Chart** (home): S&P 500 candles, one a minute from 9:30 to 10:08 AM, with the Call Wall, Put Wall, high, low and yesterday’s close labelled. Drag to pan, pinch or use the buttons to zoom.
+- **2027 Forecast**: past months, then a middle path and a likely range for January to June 2027. Drag the target price to see the odds of ending above or below it, or change the expected swings.
 - **Drawing Tools**: Line, Level, Box and Draw, with move, delete and undo. A drawn level snaps to the marked levels and crosses all three boards. Drawings are saved in the browser.
-- **Three Boards**: the S&P 500, SPY and QQQ on the chart's own scale, in percent from the starting price. Cool colours tend to slow moves and hot colours may speed them up.
+- **Three Boards**: the S&P 500, SPY and QQQ on the chart's own scale, in percent from the starting price. Blue is where calls lead, which tends to slow moves. Orange is where puts lead, which may speed them up.
 - **Agreement**: when a level sits at the same distance in all three markets, a band joins it across the page.
 - **Replay the Morning** plays the candles again, minute by minute, while all three boards recalculate.
 - **One price line** crosses all three markets. Drag it or use the arrow keys to see what a different price would do.
@@ -20,18 +21,18 @@ It opens on the morning of December 23, 2026 in the S&P 500, SPY and QQQ. Prices
 - **Learn**: three short ideas and a plain-words glossary.
 - **Use Your Own Data**: paste or load a CSV of real option contracts. It stays in the browser.
 
-| On the page | What traders call it |
+| On the page | What it means |
 | --- | --- |
-| Slow-Down Level | Call wall |
-| Speed-Up Level | Put wall |
-| Tipping Point | Gamma flip |
+| Call Wall | Where calls outweigh puts the most |
+| Put Wall | Where puts outweigh calls the most |
+| Tipping Point | Where the total pull switches sides, also called the gamma flip |
 | Pull | Gamma exposure (GEX), in dollars per 1% move |
 
 ## How the Numbers Work
 
 The formulas are in [lib/gex.ts](lib/gex.ts), written from scratch. The shared scale, colours and agreement check are in [lib/field.ts](lib/field.ts). The morning's candles are in [lib/candles.ts](lib/candles.ts) and the drawing logic is in [lib/drawing.ts](lib/drawing.ts). The chart is plain SVG, with no charting library.
 
-Slow-Down and Speed-Up levels are set at the starting price and hold still while the price moves.
+The Call Wall and Put Wall are set at the starting price and hold still while the price moves.
 
 1. **Gamma** for each contract comes from the Black-Scholes formula:
 
@@ -46,15 +47,31 @@ Slow-Down and Speed-Up levels are set at the starting price and hold still while
    pull(K) = Σ gamma · open interest · 100 · S² · 0.01     calls count as +, puts as −
    ```
 
-3. **Slow-Down and Speed-Up Levels** are the prices with the largest positive and largest negative pull.
+3. **The Call Wall and Put Wall** are the prices with the largest positive and largest negative pull.
 4. **Tipping Point** is the market price where the total pull changes sign. It is found by pricing every contract again at 141 prices across the range.
 
 The Running Total page also marks where the simple sum crosses zero. That is a quicker estimate, and it can sit well away from the tipping point.
 
 **The main assumption:** calls are counted as slowing moves and puts as speeding them up. This is the usual convention for public data, which does not reveal who holds which side. It can be the wrong way round when customers buy a lot of calls.
 
+## How the Forecast Works
+
+The method is in [lib/forecast.ts](lib/forecast.ts). It gives a range, not a prediction.
+
+1. For every month since January 1990, measure how far the S&P 500 moved over the next one to six months.
+2. Divide each move by the swing the VIX expected at the time, so calm and nervous years can be compared.
+3. Turn those moves back into prices with today’s price (7,334) and the last VIX close on file (17, from December 21, 2026).
+
+The likely range holds the middle 80% of those past moves, and the middle path is their halfway point.
+
+**Tested on the past:** for each month from 2000 on, the range was rebuilt with only the data known at the time. Over 317 checks, the price six months later landed inside it 79% of the time. The windows overlap, so they are not 317 independent tests. The check runs with `npm test`.
+
+**Limits:** the history is monthly averages, while the starting price is a single moment. Events with no match since 1990 can land outside the range.
+
 ## Data
 
+- **Monthly history** in [lib/history.ts](lib/history.ts) comes from Robert Shiller’s S&P 500 data ([public domain copy](https://github.com/datasets/s-and-p-500)) and Cboe’s VIX closes ([copy](https://github.com/datasets/finance-vix)).
+- **Yesterday’s close** is worked out from the price and its change that morning.
 - **Prices** are from December 23, 2026 at 10:08 AM in New York. The minute candles were read from a chart, so they are close, not exact.
 - **Contracts** are modelled in [lib/chain.ts](lib/chain.ts). It takes how strongly each price stood out that morning, rounded to a scale of 10, and works back to option contracts that give that pattern. Dollar amounts and contract counts are GammaBoard's own estimates.
 
@@ -65,7 +82,7 @@ To load your own, use a CSV with `strike`, `type` and `open_interest`. `expiry` 
 ```bash
 npm install
 npm run dev      # http://localhost:3000
-npm test         # calculations, heatmaps, wording, import and label layout
+npm test         # calculations, forecast, heatmaps, wording, import and label layout
 npm run build
 ```
 

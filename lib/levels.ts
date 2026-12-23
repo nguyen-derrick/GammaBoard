@@ -51,7 +51,7 @@ export function readPicture(profile: GexProfile): { lean: Lean; name: string; te
     : `The tipping point is ${formatPct(Math.abs(away)).slice(1)} ${away > 0 ? "higher" : "lower"}.`;
   return {
     lean,
-    name: lean === "slow" ? "Leans Slow" : "Leans Fast",
+    name: lean === "slow" ? "Calls Lead" : "Puts Lead",
     text: `overall, firms may trade about ${formatDollars(Math.abs(netGex))} ${lean === "slow" ? "against" : "along with"} a 1% move. ${tip}`,
   };
 }

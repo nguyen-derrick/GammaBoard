@@ -70,7 +70,7 @@ describe("agreement", () => {
     const { slow, speed } = sharedLevels(views());
     expect([slow.agree, slow.levels]).toEqual([true, [7330, 731, 674]]);
     expect(speed.agree).toBe(false);
-    expect(agreementText(views())).toBe("All three agree: moves may slow near 7,330 on the S&P 500.");
+    expect(agreementText(views())).toBe("All three agree: calls are strongest near 7,330 on the S&P 500.");
   });
   it("holds still through the whole replay and any drag", () => {
     const start = [sharedLevels(views()), agreementText(views())];

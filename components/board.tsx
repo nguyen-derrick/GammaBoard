@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { UploadSimple } from "@phosphor-icons/react";
 import { useChain } from "./chain-provider";
 import { Field } from "./field";
+import { Forecast } from "./forecast";
 import { HeatPanel, type Pick } from "./heat-panel";
 import { ImportDialog } from "./import-dialog";
 import { Ladder } from "./ladder";
@@ -69,7 +70,7 @@ export function Board() {
     <section className="gb-home" aria-label="Market Heatmaps">
       <div className="gb-hero">
         <div>
-          <h1>Where the Market May <span>Slow</span> or <span data-word="fast">Speed Up</span></h1>
+          <h1>Where <span>Calls</span> and <span data-word="puts">Puts</span> Pull the Market</h1>
           <p>{!only && <><span className="gb-wide">GammaBoard pairs a price chart with three gamma heatmaps, all on one scale.</span> </>}<SourceNote /></p>
         </div>
         {!only && <PlayButton />}
@@ -94,8 +95,8 @@ export function Board() {
           <div className="gb-agree">
             <p>{agree}</p>
             <ul className="gb-legend-row">
-              <li><Ramp sign="pos" /> <span>Slows<em> Moves</em></span></li>
-              <li><Ramp sign="neg" /> <span>Speeds Up<em> Moves</em></span></li>
+              <li><Ramp sign="pos" /> <span>Calls<em> Slow Moves</em></span></li>
+              <li><Ramp sign="neg" /> <span>Puts<em> Speed Them Up</em></span></li>
             </ul>
           </div>
           <div className="gb-desk">
@@ -127,6 +128,8 @@ export function Board() {
           </button>
         </div>
       </div>
+
+      {!only && <Forecast />}
 
       {!only && (
         <MarketDialog

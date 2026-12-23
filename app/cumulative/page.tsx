@@ -13,7 +13,7 @@ export default function CumulativePage() {
   return (
     <>
       <Intro title="The Pull at Every Price, Added Up">
-        Start at the lowest price and add each level’s pull on the way up. A rising line means slow-down levels are winning, a falling line means speed-up levels are. <SourceNote />
+        Start at the lowest price and add each level’s pull on the way up. A rising line means calls are winning, a falling line means puts are. <SourceNote />
       </Intro>
       <RunningTotal />
       <div className="h-10" />

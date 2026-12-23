@@ -10,8 +10,8 @@ import { pageMeta } from "@/lib/meta";
 export const metadata: Metadata = {
   metadataBase: new URL("https://gammaboard.vercel.app"),
   ...pageMeta(
-    "Price Levels That May Slow or Speed Up the Market",
-    "Three market heatmaps by Derrick Nguyen that mark the prices where moves may slow down or speed up, explained in plain language."
+    "Where Calls and Puts Pull the Market",
+    "A price chart, three gamma heatmaps and a 2027 forecast by Derrick Nguyen, explained in plain language."
   ),
 };
 
@@ -27,7 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Header />
           <main className="s-wrap flex-1">{children}</main>
           <AppFooter
-            note="Levels are estimates, not predictions."
+            note="Estimates for learning, not financial advice."
             code="https://github.com/nguyen-derrick/GammaBoard"
           />
         </ChainProvider>
