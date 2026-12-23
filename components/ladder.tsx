@@ -60,12 +60,12 @@ export function Ladder({ profile, baseSpot, market }: { profile: GexProfile; bas
 
   const tags: Tag[] = [];
   if (callWall !== null)
-    tags.push({ kind: "slow", level: callWall, label: "Slows Moves", fill: "var(--pos)", ink: "var(--on-pos)", text: "var(--pos-text)" });
+    tags.push({ kind: "slow", level: callWall, label: "Call Wall", fill: "var(--pos)", ink: "var(--on-pos)", text: "var(--pos-text)" });
   tags.push({ kind: "price", level: spot, label: `Price Now ${formatLevel(spot)}`, fill: "var(--s-ink)", ink: "var(--s-bg)", text: "" });
   if (flipInView)
     tags.push({ kind: "tip", level: flip, label: "Tipping Point", fill: "var(--s-panel)", ink: "var(--s-ink)", text: "var(--s-ink)" });
   if (putWall !== null)
-    tags.push({ kind: "speed", level: putWall, label: "Speeds Up", fill: "var(--neg)", ink: "var(--on-neg)", text: "var(--neg-text)" });
+    tags.push({ kind: "speed", level: putWall, label: "Put Wall", fill: "var(--neg)", ink: "var(--on-neg)", text: "var(--neg-text)" });
 
   const tagY = spread(tags.map((t) => y(t.level)), 32, 46, H - 46);
   const keys = [...new Set(tags.map((t) => formatLevel(t.level)))].map((label) => ({
@@ -87,7 +87,7 @@ export function Ladder({ profile, baseSpot, market }: { profile: GexProfile; bas
       className="gb-ladder"
       ref={box}
       role="img"
-      aria-label={`${market} price ladder. Price now ${formatLevel(spot)}. Slow-Down Level ${describe(callWall)}. Tipping Point ${flip === null ? "none in range" : describe(flip)}. Speed-Up Level ${describe(putWall)}.`}
+      aria-label={`${market} price ladder. Price now ${formatLevel(spot)}. Call Wall ${describe(callWall)}. Tipping Point ${flip === null ? "none in range" : describe(flip)}. Put Wall ${describe(putWall)}.`}
     >
       {ticks.map((t) => (
         <span key={t} className="gb-tick" style={{ top: y(t) }}>{formatLevel(t)}</span>

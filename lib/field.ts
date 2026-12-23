@@ -102,7 +102,7 @@ export function agreementText(views: MarketView[]): string {
   const { slow, speed } = sharedLevels(views);
   const near = [slow, speed].filter((l) => l.agree).sort((a, b) => Math.abs(a.pct ?? 0) - Math.abs(b.pct ?? 0))[0];
   if (!near) return "The three markets disagree here, which is a weaker signal.";
-  return `All three agree: moves may ${near.kind === "slow" ? "slow" : "speed up"} near ${formatLevel(near.levels[0] as number)} on the ${views[0].name}.`;
+  return `All three agree: ${near.kind === "slow" ? "calls" : "puts"} are strongest near ${formatLevel(near.levels[0] as number)} on the ${views[0].name}.`;
 }
 
 /** The smallest label step that leaves room for the numbers, given pixels per point. */

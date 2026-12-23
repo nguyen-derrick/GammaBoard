@@ -34,7 +34,7 @@ describe("readPicture", () => {
   it("says which way the total leans", () => {
     expect(readPicture(fake({ netGex: 2.5e9, flip: 98 }))).toEqual({
       lean: "slow",
-      name: "Leans Slow",
+      name: "Calls Lead",
       text: "overall, firms may trade about $2.5B against a 1% move. The tipping point is 2.0% lower.",
     });
     expect(leanOf(fake({ netGex: -1 }))).toBe("fast");

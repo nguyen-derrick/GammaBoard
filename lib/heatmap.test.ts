@@ -122,7 +122,7 @@ describe("rows on show", () => {
 describe("cell sentence", () => {
   it("says what the pull may do, with no advice", () => {
     expect(explainCell({ gex: 4.38e9, callOi: 1, putOi: 1 }, 6900, 4.38e9)).toBe(
-      "Near 6,900, firms may trade about $4.4B against a 1% move, which tends to slow it."
+      "Calls lead at 6,900. Firms may trade about $4.4B against a 1% move, which tends to slow it."
     );
     expect(explainCell({ gex: -4.2e8, callOi: 1, putOi: 1 }, 6500, 4.38e9)).toContain("may speed it up");
     expect(explainCell({ gex: 1, callOi: 0, putOi: 0 }, 6100, 4e9)).toContain("Very little pull");

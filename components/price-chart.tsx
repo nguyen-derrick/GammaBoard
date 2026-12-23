@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { ArrowUUpLeft, Hand, LineSegment, Minus, MinusCircle, PencilSimple, PlusCircle, Rectangle, Trash, X } from "@phosphor-icons/react";
 import { useChain } from "./chain-provider";
-import { AHEAD, candleTime, HISTORY, timeMarks } from "@/lib/candles";
+import { AHEAD, candleTime, HISTORY, MORNING, timeMarks } from "@/lib/candles";
 import { TICKERS } from "@/lib/chain";
 import { keepInside, shift, snap, worthKeeping, zoomRange, type Drawing, type Point, type Range, type Tool } from "@/lib/drawing";
 import { bands, place, REACH } from "@/lib/field";
@@ -24,6 +24,14 @@ const TOOLS: [Tool, string, typeof Hand][] = [
 ];
 const arrow = (pct: number) => ({ up: "▲ ", down: "▼ ", level: "" })[direction(pct)];
 const near = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** Where the S&P 500 ended the day before. */
+const CLOSE = TICKERS.SPX.spot / (1 + TICKERS.SPX.day / 100);
+/** The highest and lowest minute so far, for their labels. */
+const ends = [
+  { name: "High", up: true, i: MORNING.reduce((b, c, i) => (c.high > MORNING[b].high ? i : b), 0) },
+  { name: "Low", up: false, i: MORNING.reduce((b, c, i) => (c.low < MORNING[b].low ? i : b), 0) },
+].map((e) => ({ ...e, price: TICKERS.SPX.spot * (1 + (e.up ? MORNING[e.i].high : MORNING[e.i].low) / 100) }));
 
 interface Props {
   view: MarketView;
@@ -299,13 +307,15 @@ export function PriceChart({ view, y, setY, drawings, setDrawings, onUndo, lit, 
   const barRoom = Math.min(96, plotW * 0.24);
 
   const named = [
-    { kind: "slow", name: "Slow-Down", strike: callWall },
-    { kind: "speed", name: "Speed-Up", strike: putWall },
+    { kind: "slow", name: "Call Wall", strike: callWall },
+    { kind: "speed", name: "Put Wall", strike: putWall },
   ].flatMap((l) => (l.strike === null || py(pct(l.strike)) < 6 || py(pct(l.strike)) > plotH - 6 ? [] : [{ ...l, strike: l.strike, y: py(pct(l.strike)) }]));
   // The higher level has its name above its band and the lower one below, so names never swap sides.
-  const NAME_W = 118;
+  const NAME_W = 112;
   const half = (rows[1]?.height ?? 0) * plotH * 0.5;
   const nameY = spread(named.map((l) => (named.some((o) => o.y > l.y) || (named.length === 1 && l.y > 40) ? l.y - half - 9 : l.y + half + 11)), 19, 12, plotH - 12);
+
+  const closeY = py(pct(CLOSE));
 
   const at = cross && !drag.current ? { i: Math.floor(atX(cross.x)), pct: atY(cross.y) } : null;
   const read = candles[at ? near(at.i, 0, candles.length - 1) : candles.length - 1];
@@ -434,6 +444,15 @@ export function PriceChart({ view, y, setY, drawings, setDrawings, onUndo, lit, 
                 </g>
               );
             })}
+            {closeY > 0 && closeY < plotH && (
+              <>
+                <line className="pc-close" x1={0} x2={plotW} y1={closeY} y2={closeY} />
+                <text className="pc-note" x={plotW - barRoom - 8} y={closeY + 16} textAnchor="end">Yesterday’s Close {formatLevel(CLOSE)}</text>
+              </>
+            )}
+            {ends.map(({ i, price, name, up }) => candles.length > i && (
+              <text key={name} className="pc-note" data-end="" x={near(px(i + 0.5) + (up ? -8 : 9), up ? NAME_W + 2 : 4, plotW - 60)} y={py(pct(price)) + (up ? -8 : 5)}>{name} {formatLevel(price)}</text>
+            ))}
             {litY !== null && <line className="pc-lit" x1={0} x2={plotW} y1={litY} y2={litY} />}
             <line className="pc-now" x1={0} x2={plotW} y1={priceY} y2={priceY} />
             {named.map((l, i) => (

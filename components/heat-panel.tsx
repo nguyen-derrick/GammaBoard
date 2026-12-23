@@ -189,7 +189,7 @@ export function HeatPanel({ view, rows: count, step, pick, twin, onPick, onHover
       <header className="hm-head">
         <h3>{name}</h3>
         <p className="num">{formatLevel(spot)}</p>
-        <span className="hm-badge" data-lean={lean}>{lean === "slow" ? "Leans Slow" : "Leans Fast"}</span>
+        <span className="hm-badge" data-lean={lean}>{lean === "slow" ? "Calls Lead" : "Puts Lead"}</span>
         {large && <span className="hm-unit">Pull in $ {word[0].toUpperCase() + word.slice(1)}</span>}
         {onOpen && (
           <button
@@ -218,9 +218,9 @@ export function HeatPanel({ view, rows: count, step, pick, twin, onPick, onHover
         </div>
       )}
       <dl className="hm-tags">
-        <Tag name="Slow-Down" kind="slow" spot={spot} level={callWall} />
+        <Tag name="Call Wall" kind="slow" spot={spot} level={callWall} />
         <Tag name="Tipping Point" kind="tip" spot={spot} level={flip} />
-        <Tag name="Speed-Up" kind="speed" spot={spot} level={putWall} />
+        <Tag name="Put Wall" kind="speed" spot={spot} level={putWall} />
       </dl>
     </section>
   );

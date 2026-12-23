@@ -110,7 +110,7 @@ export function strongest(view: MarketView): HeatRow | null {
 /**
  * The strikes to show, highest first. The window is set by the starting price
  * and stays put while the price moves through it; it only slides when the
- * price gets to an edge. Slow-Down and Speed-Up strikes inside the window are
+ * price gets to an edge. Call Wall and Put Wall strikes inside the window are
  * always kept, even when they fall between two of the regular rows.
  */
 export function visibleRows(view: MarketView, count: number, step = view.rowStep): HeatRow[] {
@@ -209,8 +209,8 @@ export function explainCell(cell: Cell, strike: number, max: number): string {
   if (heatLevel(cell.gex, max) === 0) return `Very little pull at ${at}, so moves tend to pass straight through.`;
   const money = formatDollars(Math.abs(cell.gex));
   return cell.gex > 0
-    ? `Near ${at}, firms may trade about ${money} against a 1% move, which tends to slow it.`
-    : `Near ${at}, firms may trade about ${money} along with a 1% move, which may speed it up.`;
+    ? `Calls lead at ${at}. Firms may trade about ${money} against a 1% move, which tends to slow it.`
+    : `Puts lead at ${at}. Firms may trade about ${money} along with a 1% move, which may speed it up.`;
 }
 
 /** The row in another market at the same distance from its own price. */

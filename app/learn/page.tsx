@@ -5,58 +5,59 @@ import { pageMeta } from "@/lib/meta";
 
 export const metadata: Metadata = pageMeta(
   "How to Read the Heatmaps",
-  "Three short ideas that explain why some price levels may slow the market down and others may speed it up."
+  "Three short ideas that explain how calls and puts can slow the market down or speed it up."
 );
 
-const WORDS: [string, string, string][] = [
-  ["Slow-Down Level", "call wall", "Strongest slow-down pull."],
-  ["Speed-Up Level", "put wall", "Strongest speed-up pull."],
-  ["Tipping Point", "gamma flip", "Where the total pull switches sides."],
-  ["Pull", "gamma exposure (GEX)", "Trading for each 1% move. The stronger the pull, the stronger the colour."],
-  ["Big Expiry", "OPEX", "A date when many contracts end together."],
-  ["1 Day Left", "0DTE", "Contracts on their last day."],
+const WORDS: [string, string][] = [
+  ["Call", "A contract that gains when the price rises."],
+  ["Put", "A contract that gains when the price falls."],
+  ["Call Wall", "Where calls outweigh puts the most. Moves may slow here."],
+  ["Put Wall", "Where puts outweigh calls the most. Moves may speed up here."],
+  ["Tipping Point", "Where the total pull switches sides. Also called the gamma flip."],
+  ["Pull", "Trading for each 1% move. Also called gamma exposure, or GEX."],
+  ["VIX", "The size of swings that option prices expect over a year."],
 ];
 
 const LIMITS: [string, string][] = [
   ["It describes the size of moves, not the direction.", "The heatmaps say how a market may behave near a price, never where it goes next."],
   ["It relies on one common assumption.", "Calls are counted as slowing moves and puts as speeding them up. Public data does not reveal who holds which side."],
   ["It opens on one real morning, with modelled contracts.", "Prices were read from a chart of December 23, 2026. The contracts are built to fit that morning’s pattern, and real option data can be loaded on the Price Levels page."],
+  ["The forecast is a range, not a promise.", "It is built from six-month moves since 1990, scaled to the swings expected now. A rare event can land outside it."],
 ];
 
 export default function LearnPage() {
   return (
     <>
       <Intro title="How to Read the Heatmaps" actions={<Link href="/" className="s-btn s-btn-main">See the Price Levels</Link>}>
-        Three short ideas behind the prices that may slow the market or speed it up.
+        Three short ideas behind how calls and puts move the market.
       </Intro>
 
       <div className="grid gap-5 min-[900px]:grid-cols-3">
         <Idea title="1. Every Option Needs Balancing" picture={<Balance />}>
           An option is a contract to buy or sell later at a set price. The firms on the other side don’t want to bet, so they trade the market itself to stay balanced. The more contracts at a price, the more they may need to trade near it.
         </Idea>
-        <Idea title="2. Balancing Slows or Speeds Moves" picture={<Sides />}>
-          Near a slow-down level, firms tend to trade against the move, which may keep swings small. Near a speed-up level, they tend to trade with the move, which may make swings bigger.
+        <Idea title="2. Calls Slow, Puts Speed Up" picture={<Sides />}>
+          Where calls lead, firms tend to trade against the move, which may keep swings small. Where puts lead, they tend to trade with the move, which may make swings bigger.
         </Idea>
         <Idea title="3. Busy Prices Hold On" picture={<Settle />}>
-          Near a strong slow-down level, each push away tends to meet trading that pulls it back. The effect is often strongest just before contracts end, and can fade once they do.
+          Near the Call Wall, each push away tends to meet trading that pulls it back. The effect is often strongest just before contracts end, and can fade once they do.
         </Idea>
       </div>
 
       <div className="mt-5 grid gap-5 pb-10 min-[900px]:grid-cols-[1.35fr_1fr]">
         <section className="s-card">
-          <h2>Plain Words, Trader Words</h2>
+          <h2>Words to Know</h2>
           <dl className="mt-2">
-            {WORDS.map(([plain, trader, means]) => (
-              <div key={plain} className="grid gap-x-4 border-t border-edge py-3 first:border-0 sm:grid-cols-[136px_1fr_auto]">
-                <dt className="font-semibold">{plain}</dt>
+            {WORDS.map(([word, means]) => (
+              <div key={word} className="grid gap-x-4 border-t border-edge py-3 first:border-0 sm:grid-cols-[136px_1fr]">
+                <dt className="font-semibold">{word}</dt>
                 <dd className="text-ink-dim">{means}</dd>
-                <dd className="text-sm leading-[22px] text-ink-faint">Traders say “{trader}”</dd>
               </div>
             ))}
           </dl>
         </section>
         <section className="s-card">
-          <h2>What the Heatmaps Leave Out</h2>
+          <h2>What to Keep in Mind</h2>
           <ul className="mt-2">
             {LIMITS.map(([title, text]) => (
               <li key={title} className="border-t border-edge py-3 leading-relaxed text-ink-dim [text-wrap:pretty] first:border-0">
@@ -97,11 +98,11 @@ function Balance() {
 
 function Sides() {
   const rows = [
-    { name: "Slow-Down Level", bg: "var(--slow-soft)", color: "var(--pos)", text: "text-pos", firm: "Firms Sell", d: "M12 3v18M5 14l7 7 7-7" },
-    { name: "Speed-Up Level", bg: "var(--fast-soft)", color: "var(--neg)", text: "text-neg", firm: "Firms Buy", d: "M12 21V3M5 10l7-7 7 7" },
+    { name: "Calls Lead", bg: "var(--slow-soft)", color: "var(--pos)", text: "text-pos", firm: "Firms Sell", d: "M12 3v18M5 14l7 7 7-7" },
+    { name: "Puts Lead", bg: "var(--fast-soft)", color: "var(--neg)", text: "text-neg", firm: "Firms Buy", d: "M12 21V3M5 10l7-7 7 7" },
   ];
   return (
-    <div className="grid w-full max-w-[300px] grid-cols-2 gap-2 text-center text-[13px]" role="img" aria-label="When the price rises, firms tend to sell near a slow-down level and buy near a speed-up level">
+    <div className="grid w-full max-w-[300px] grid-cols-2 gap-2 text-center text-[13px]" role="img" aria-label="When the price rises, firms tend to sell where calls lead and buy where puts lead">
       {rows.map((r) => (
         <div key={r.name} className="rounded-xl px-1 py-3" style={{ background: r.bg }}>
           <b className={`block text-sm font-semibold ${r.text}`}>{r.name}</b>

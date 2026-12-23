@@ -21,13 +21,13 @@ export function RunningTotal() {
       </div>
       <div className="p-4 min-[900px]:p-5">
         <h2 className="s-h2">
-          The Total Ends at <span className={slow ? "text-pos" : "text-neg"}>{formatDollars(netGex)}</span>, on the {slow ? "Slow-Down" : "Speed-Up"} Side
+          The Total Ends at <span className={`whitespace-nowrap ${slow ? "text-pos" : "text-neg"}`}>{formatDollars(netGex)}</span>, on the {slow ? "Call" : "Put"} Side
         </h2>
         <p className="s-sub mt-1">Estimated amount big trading firms may need to buy or sell for each 1% move in price.</p>
         <div className="mt-3"><RunningTotalChart profile={profile} /></div>
         <ul className="gb-legend">
-          <li><i style={{ background: "var(--pos)" }} />Slow-Down Side</li>
-          <li><i style={{ background: "var(--neg)" }} />Speed-Up Side</li>
+          <li><i style={{ background: "var(--pos)" }} />Call Side</li>
+          <li><i style={{ background: "var(--neg)" }} />Put Side</li>
           <li><i data-line="" />Price Now</li>
           <li><i data-line="dash" />Tipping Point</li>
           {cumCross !== null && <li><i style={{ borderRadius: 99, boxShadow: "inset 0 0 0 3px var(--s-ink)" }} />Total Crosses Zero</li>}
