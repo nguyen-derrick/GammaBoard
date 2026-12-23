@@ -8,9 +8,9 @@
  * we assume dealers are net long the calls customers sold them and net short
  * the puts customers bought, i.e. call open interest contributes POSITIVE
  * dealer gamma and put open interest contributes NEGATIVE dealer gamma.
- * This is the standard naive convention used by public GEX dashboards.
- * It is wrong exactly when customer flow is inverted (e.g. heavy call buying),
- * which is why real desks weight by trade direction data we do not have.
+ * This is the common convention used by public GEX dashboards. It does not
+ * hold when customer flow is inverted (e.g. heavy call buying), which is why
+ * trading desks weight by trade direction data that is not public.
  */
 
 export type OptionSide = "call" | "put";
@@ -150,8 +150,8 @@ export function gexByStrike(chain: ChainRow[], spot: number): StrikeGex[] {
 }
 
 /**
- * Find the gamma flip: the strike level where cumulative GEX (summed from the
- * lowest strike upward) crosses zero. Linear interpolation between the two
+ * The simpler estimate of the flip: the strike level where cumulative GEX
+ * (summed from the lowest strike upward) crosses zero. Linear interpolation between the two
  * bracketing strikes. If the curve crosses more than once, the crossing
  * closest to spot wins; if it never crosses, returns null.
  */

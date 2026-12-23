@@ -1,5 +1,5 @@
 /**
- * Synthetic options chain generator.
+ * Sample options chain generator.
  *
  * Live chain data (OPRA) is paywalled, so the app ships with a generator that
  * produces realistically shaped open interest: heavy OI at round strikes,
@@ -15,6 +15,8 @@ export type ScenarioId = "baseline" | "pin" | "trend" | "opex";
 
 export interface TickerConfig {
   id: TickerId;
+  /** short label for the market picker */
+  short: string;
   name: string;
   spot: number;
   strikeStep: number;
@@ -28,6 +30,7 @@ export interface TickerConfig {
 export const TICKERS: Record<TickerId, TickerConfig> = {
   SPX: {
     id: "SPX",
+    short: "S&P 500",
     name: "S&P 500 Index",
     spot: 6800,
     strikeStep: 25,
@@ -37,6 +40,7 @@ export const TICKERS: Record<TickerId, TickerConfig> = {
   },
   SPY: {
     id: "SPY",
+    short: "SPY Fund",
     name: "SPDR S&P 500 ETF",
     spot: 680,
     strikeStep: 5,
@@ -46,6 +50,7 @@ export const TICKERS: Record<TickerId, TickerConfig> = {
   },
   QQQ: {
     id: "QQQ",
+    short: "QQQ Fund",
     name: "Invesco QQQ Trust",
     spot: 610,
     strikeStep: 5,
@@ -75,9 +80,9 @@ export interface ScenarioConfig {
 export const SCENARIOS: Record<ScenarioId, ScenarioConfig> = {
   baseline: {
     id: "baseline",
-    name: "Baseline",
+    name: "Normal",
     blurb:
-      "A typical positive-gamma tape: OI spread across expiries, modest put skew, spot above the flip.",
+      "A typical mix, with contracts spread across many end dates.",
     putMult: 1,
     callMult: 1,
     clusterWidth: 0.045,
@@ -87,9 +92,9 @@ export const SCENARIOS: Record<ScenarioId, ScenarioConfig> = {
   },
   pin: {
     id: "pin",
-    name: "Positive gamma pin",
+    name: "Quiet",
     blurb:
-      "OI stacked at the round strike next to spot. Dealers fade every move, price gets magnetized to the pin.",
+      "Lots of contracts sit close to today's price, which tends to hold it in place.",
     putMult: 1.05,
     callMult: 1.35,
     clusterWidth: 0.022,
@@ -99,9 +104,9 @@ export const SCENARIOS: Record<ScenarioId, ScenarioConfig> = {
   },
   trend: {
     id: "trend",
-    name: "Negative gamma trend",
+    name: "Jumpy",
     blurb:
-      "Heavy downside put OI with spot trading below the flip. Dealer hedging chases price, so moves extend.",
+      "Traders hold a lot of protection against a fall, and the day opens lower.",
     putMult: 1.85,
     callMult: 0.78,
     clusterWidth: 0.06,
@@ -111,9 +116,9 @@ export const SCENARIOS: Record<ScenarioId, ScenarioConfig> = {
   },
   opex: {
     id: "opex",
-    name: "OPEX unwind",
+    name: "Big Expiry",
     blurb:
-      "Monthly expiration holds most of the OI. Filter it out with the expiry pills to preview the post-OPEX profile.",
+      "Most contracts end on the same monthly date. Once they end, the levels can shift.",
     putMult: 0.95,
     callMult: 1.1,
     clusterWidth: 0.05,
@@ -127,10 +132,10 @@ export const EXPIRY_META: Record<
   ExpiryBucket,
   { label: string; t: number; ivBump: number }
 > = {
-  "0dte": { label: "0DTE", t: 0.75 / 365, ivBump: 0.03 },
-  weekly: { label: "Weekly", t: 7 / 365, ivBump: 0.01 },
-  monthly: { label: "Monthly", t: 30 / 365, ivBump: 0 },
-  quarterly: { label: "Quarterly", t: 75 / 365, ivBump: -0.01 },
+  "0dte": { label: "1 Day", t: 0.75 / 365, ivBump: 0.03 },
+  weekly: { label: "1 Week", t: 7 / 365, ivBump: 0.01 },
+  monthly: { label: "1 Month", t: 30 / 365, ivBump: 0 },
+  quarterly: { label: "1 Quarter", t: 75 / 365, ivBump: -0.01 },
 };
 
 /** Deterministic PRNG (mulberry32) so chains are stable per ticker+scenario */
@@ -277,7 +282,7 @@ export function generateChain(
     }
   }
 
-  // The trend scenario places spot below the flip by shifting spot down 2%
+  // The jumpy scenario places spot below the flip by shifting spot down 2%
   const effectiveSpot =
     scenarioId === "trend" ? Math.round(spot * 0.978) : spot;
 

@@ -1,0 +1,1 @@
+GammaBoard price ladder: price now 6,800, a level that slows moves at 6,900, a tipping point at 6,613 and a level that speeds moves up at 6,500.

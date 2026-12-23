@@ -4,42 +4,32 @@ import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 import { ChainProvider } from "@/components/chain-provider";
 import { Header } from "@/components/header";
+import { AppFooter } from "@/components/shell";
+import { pageMeta } from "@/lib/meta";
 
 export const metadata: Metadata = {
-  title: "GammaBoard",
-  description:
-    "Dealer gamma exposure across strikes: flip point, call and put walls, and what the positioning means for intraday behavior.",
+  metadataBase: new URL("https://gammaboard.vercel.app"),
+  ...pageMeta(
+    "Price Levels That May Slow or Speed Up the Market",
+    "Market map by Derrick Nguyen of the price levels where moves may slow down or speed up, each one explained in plain language."
+  ),
 };
 
-const THEME_SCRIPT = `try{var t=localStorage.getItem("theme");var d=t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.classList.toggle("dark",d)}catch(e){}`;
+// Light is the default. Only a saved choice turns dark on, before first paint.
+const THEME_SCRIPT = `try{if(localStorage.getItem("theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}`;
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="en"
-      suppressHydrationWarning
-      className={`${GeistSans.variable} ${GeistMono.variable}`}
-    >
-      <body className="min-h-dvh antialiased">
+    <html lang="en" suppressHydrationWarning className={`${GeistSans.variable} ${GeistMono.variable}`}>
+      <body className="flex min-h-dvh flex-col antialiased">
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <ChainProvider>
           <Header />
-          <main className="mx-auto w-full max-w-6xl px-4 pb-24 pt-6 md:px-8">
-            {children}
-          </main>
-          <footer className="border-t border-edge">
-            <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-ink-faint md:px-8">
-              <span>
-                Synthetic chain data. Dealer positioning uses the standard
-                call-positive / put-negative convention.
-              </span>
-              <span className="font-mono">Not investment advice.</span>
-            </div>
-          </footer>
+          <main className="s-wrap flex-1">{children}</main>
+          <AppFooter
+            note="Levels are estimates, not predictions."
+            code="https://github.com/nguyen-derrick/GammaBoard"
+          />
         </ChainProvider>
       </body>
     </html>
