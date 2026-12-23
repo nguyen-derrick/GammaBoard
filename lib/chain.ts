@@ -75,6 +75,8 @@ export interface ScenarioConfig {
   expiryWeights: Record<ExpiryBucket, number>;
   /** extra OI spike at the round strike nearest spot (the "pin") */
   pinBoost: number;
+  /** how much of that spike is puts */
+  pinPuts: number;
 }
 
 export const SCENARIOS: Record<ScenarioId, ScenarioConfig> = {
@@ -89,6 +91,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioConfig> = {
     ivShift: 0,
     expiryWeights: { "0dte": 0.9, weekly: 1, monthly: 1.15, quarterly: 0.55 },
     pinBoost: 1,
+    pinPuts: 0.9,
   },
   pin: {
     id: "pin",
@@ -101,6 +104,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioConfig> = {
     ivShift: -0.02,
     expiryWeights: { "0dte": 1.9, weekly: 1.3, monthly: 0.8, quarterly: 0.3 },
     pinBoost: 3.4,
+    pinPuts: 0.45,
   },
   trend: {
     id: "trend",
@@ -113,6 +117,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioConfig> = {
     ivShift: 0.09,
     expiryWeights: { "0dte": 1.6, weekly: 1.4, monthly: 1, quarterly: 0.6 },
     pinBoost: 0.6,
+    pinPuts: 0.9,
   },
   opex: {
     id: "opex",
@@ -125,6 +130,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioConfig> = {
     ivShift: 0.01,
     expiryWeights: { "0dte": 0.5, weekly: 0.5, monthly: 3.6, quarterly: 0.4 },
     pinBoost: 1.4,
+    pinPuts: 0.9,
   },
 };
 
@@ -247,7 +253,7 @@ export function generateChain(
       }
       if (strike === pinStrike) {
         callOi *= scenario.pinBoost;
-        putOi *= scenario.pinBoost * 0.9;
+        putOi *= scenario.pinBoost * scenario.pinPuts;
       }
 
       // Organic jitter, deterministic per run

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Star, UploadSimple } from "@phosphor-icons/react";
+import { UploadSimple } from "@phosphor-icons/react";
 import { useChain } from "./chain-provider";
 import { Field } from "./field";
 import { HeatPanel, type Pick } from "./heat-panel";
@@ -37,7 +37,7 @@ export function Board() {
   const shown = known(hovered) ?? known(picked) ?? startOn(markets[0]);
   const only = imported ? markets[0] : null;
   const { title, mood } = verdict(markets);
-  const agree = only ? "" : agreementText(sharedLevels(markets), mood);
+  const agree = only ? "" : agreementText(sharedLevels(markets));
 
   const openMarket = (id: string) => {
     setHovered(null);
@@ -50,7 +50,7 @@ export function Board() {
       <div className="gb-hero">
         <div>
           <h1>{title.split(" ").slice(0, -1).join(" ")} <span data-word={title.split(" ").pop()}>{title.split(" ").pop()}</span></h1>
-          <p>GammaBoard lines up three stock markets to show where price moves may slow down or speed up. <SourceNote /></p>
+          <p>{only ? "GammaBoard reads your option data" : "GammaBoard lines up the S&P 500, SPY and QQQ"} to show where price moves may slow down or speed up. <SourceNote /></p>
         </div>
         {!only && <PlayButton />}
         <Spoken text={`${title}. ${agree}`} />
@@ -73,12 +73,11 @@ export function Board() {
         <div className="s-card gb-stage" data-active={known(picked) !== null || undefined}>
           <div className="gb-agree">
             <p>{agree}</p>
-          </div>
             <ul className="gb-legend-row">
-              <li><Ramp sign="pos" /> <span>Slows<em> Moves</em></span></li>
-              <li><Ramp sign="neg" /> <span>Speeds Up<em> Moves</em></span></li>
-              <li><Star size={14} weight="fill" aria-hidden /> Strongest</li>
+              <li><Ramp sign="pos" /> <span>Slows Moves</span></li>
+              <li><Ramp sign="neg" /> <span>Speeds Up Moves</span></li>
             </ul>
+          </div>
           <Field
             markets={markets} pick={shown} active={known(hovered) !== null || known(picked) !== null} twins={twins(markets, shown, 0)}
             onPick={setPicked} onHover={setHovered} onOpen={openMarket}

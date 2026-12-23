@@ -45,7 +45,13 @@ const Ctx = createContext<ChainState | null>(null);
 
 const FRAME_MS = 50;
 const FRAMES = 80;
-const INTRO_FRAMES = 76;
+/** the first-visit drop: fall, hold at the bottom, recover */
+const INTRO = { fall: 36, hold: 16, rise: 26 };
+const introShare = (frame: number) => {
+  const { fall, hold, rise } = INTRO;
+  const ease = (t: number) => (1 - Math.cos(Math.PI * Math.min(1, t))) / 2;
+  return frame <= fall + hold ? ease(frame / fall) : 1 - ease((frame - fall - hold) / rise);
+};
 const TICKER_IDS = Object.keys(TICKERS) as TickerId[];
 
 export function ChainProvider({ children }: { children: ReactNode }) {
@@ -74,7 +80,8 @@ export function ChainProvider({ children }: { children: ReactNode }) {
     setImportedRaw(null);
   };
   const setExpiryFilter = (f: ExpiryFilter) => {
-    stop();
+    // Mid-play, go back to the start rather than leave the price stranded.
+    if (playing) setMove(0);
     setExpiryFilterRaw(f);
   };
   const setImported = (i: ImportedChain | null) => {
@@ -123,8 +130,8 @@ export function ChainProvider({ children }: { children: ReactNode }) {
       let frame = 0;
       timer.current = setInterval(() => {
         frame += 1;
-        setMoveRaw(Math.round(target * Math.sin((Math.PI * frame) / INTRO_FRAMES) ** 2 * 10) / 10);
-        if (frame >= INTRO_FRAMES) stop();
+        setMoveRaw(Math.round(target * introShare(frame) * 10) / 10);
+        if (frame >= INTRO.fall + INTRO.hold + INTRO.rise) stop();
       }, FRAME_MS);
     }, 1100);
     return () => clearTimeout(wait);

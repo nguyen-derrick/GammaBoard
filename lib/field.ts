@@ -92,14 +92,15 @@ export function verdict(views: MarketView[]): { title: string; mood: "calm" | "j
   return { title: calm === 1 ? "1 of 3 Markets Looks Calm" : `${calm} of ${n} Markets Look Calm`, mood: "split" };
 }
 
-/** What the agreement means, in one sentence. The nearer danger comes first on a jumpy day. */
-export function agreementText(levels: Record<LevelKind, SharedLevel>, mood: "calm" | "jumpy" | "split" = "calm"): string {
-  const say = (l: SharedLevel, verb: string) =>
-    formatPct(l.pct ?? 0) === "0.0%"
-      ? `All three agree: moves may ${verb} right at the current price.`
-      : `All three agree: moves may ${verb} about ${Math.abs(l.pct ?? 0).toFixed(1)}% ${(l.pct ?? 0) > 0 ? "above" : "below"} the current price.`;
-  const { slow, speed } = levels;
-  const order = [slow.agree && say(slow, "slow"), speed.agree && say(speed, "speed up")];
-  if (mood === "jumpy") order.reverse();
-  return order.find(Boolean) || "The markets disagree on where moves may slow or speed up, which is a weaker signal.";
+/** What the agreement means, in one sentence about the nearest level they share. */
+export function agreementText({ slow, speed }: Record<LevelKind, SharedLevel>): string {
+  const near = [slow, speed]
+    .filter((l) => l.agree)
+    .sort((a, b) => Math.abs(a.pct ?? 0) - Math.abs(b.pct ?? 0))[0];
+  if (!near) return "The markets disagree on these levels, which is a weaker signal.";
+  const verb = near.kind === "slow" ? "slow" : "speed up";
+  const pct = near.pct ?? 0;
+  return formatPct(pct) === "0.0%"
+    ? `All three agree: moves may ${verb} right at the current price.`
+    : `All three agree: moves may ${verb} about ${Math.abs(pct).toFixed(1)}% ${pct > 0 ? "above" : "below"} the current price.`;
 }

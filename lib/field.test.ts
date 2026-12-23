@@ -50,7 +50,29 @@ describe("agreement", () => {
     expect(normal.slow.pct).toBeCloseTo(1.53, 1);
     expect(agreementText(normal)).toBe("All three agree: moves may slow about 1.5% above the current price.");
     expect(normal.tip.agree).toBe(false);
-    expect(sharedLevels(views("pin")).slow.agree).toBe(false);
+  });
+  it("holds every market at the price on a quiet day, with no faint levels marked", () => {
+    const quiet = sharedLevels(views("pin"));
+    expect(quiet.slow.levels).toEqual([6800, 680, 610]);
+    expect(quiet.speed.levels).toEqual([null, null, null]);
+    expect(agreementText(quiet)).toBe("All three agree: moves may slow right at the current price.");
+  });
+  it("keeps the marked levels still while the price moves", () => {
+    const start = sharedLevels(views("baseline"));
+    for (let m = -6; m <= 6; m += 0.5) {
+      const now = sharedLevels(views("baseline", m));
+      expect([now.slow.levels, now.speed.levels]).toEqual([start.slow.levels, start.speed.levels]);
+      expect([now.slow.agree, now.speed.agree]).toEqual([true, true]);
+    }
+  });
+  it("talks about the nearest level", () => {
+    expect(agreementText(sharedLevels(views("baseline", -3.5)))).toMatch(/speed up about 1\.\d% below/);
+    expect(agreementText(sharedLevels(views("trend")))).toMatch(/speed up about 2\.\d% below/);
+  });
+  it("says so when the markets disagree", () => {
+    const [a, b, c] = views("baseline");
+    const odd = { ...c, profile: { ...c.profile, callWall: 640, putWall: 600 } };
+    expect(agreementText(sharedLevels([a, b, odd]))).toMatch(/^The markets disagree/);
   });
 });
 

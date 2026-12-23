@@ -79,7 +79,23 @@ export function buildView(
   const { rows, ...rest } = market;
   const spot = movePrice(market.base, pct);
   const kept = filter === "all" ? rows : rows.filter((r) => r.expiry === filter);
-  return { ...rest, spot, profile: buildProfile(kept, spot), heat: buildHeat(rows, spot, filter) };
+  return { ...rest, spot, profile: { ...buildProfile(kept, spot), ...startLevels(kept, market.base) }, heat: buildHeat(rows, spot, filter) };
+}
+
+/** A level weaker than this share of the strongest one is too faint to mark. */
+const FAINT = 0.02;
+
+/**
+ * Slow-Down and Speed-Up levels are set at the starting price and hold still
+ * while the price moves, so they can be read as fixed marks. Only the colours
+ * are worked out again at each new price.
+ */
+export function startLevels(rows: ChainRow[], base: number): Pick<GexProfile, "callWall" | "putWall"> {
+  const { strikes, callWall, putWall } = buildProfile(rows, base);
+  const size = (strike: number | null) => Math.abs(strikes.find((s) => s.strike === strike)?.gex ?? 0);
+  const max = Math.max(size(callWall), size(putWall));
+  const keep = (strike: number | null) => (size(strike) >= max * FAINT ? strike : null);
+  return { callWall: keep(callWall), putWall: keep(putWall) };
 }
 
 /** The strike with the biggest total pull, in either direction. */

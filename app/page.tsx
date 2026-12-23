@@ -8,7 +8,7 @@ export default function HomePage() {
       <AboutTool
         steps={[
           ["Count the Contracts", "Options are contracts that pay off when a price moves. Each column groups them by time left: a day, week, month or quarter."],
-          ["Estimate the Pull", "Big trading firms buy and sell to balance those contracts. Black-Scholes, a standard pricing formula, estimates how much at each price."],
+          ["Estimate the Pull", "Big trading firms buy and sell to balance those contracts. Black-Scholes, a standard pricing formula, estimates how much at each price. Levels are set at the starting price, and colours update as it moves."],
           ["Look for Agreement", "One scale lines up all three markets, and matching levels join into a band. SPY follows the S&P 500, so QQQ is the real second opinion."],
         ]}
         skills={[
