@@ -1,17 +1,17 @@
 /**
- * The scale the price chart and the three boards share: percent from where the
- * day started. Tested in field.test.ts.
+ * The scale the price chart and the three boards share: percent from the last
+ * real price. Tested in field.test.ts.
  */
 
 import type { Candle } from "./candles";
 import type { Range } from "./drawing";
 import { BUCKETS, type Column, type HeatRow, type MarketView } from "./heatmap";
-import { formatPct, pctFrom, zoneOf } from "./levels";
+import { formatLevel, pctFrom } from "./levels";
 
 /** The furthest the chart and boards can be moved, in percent from the starting price. */
-export const REACH = 9;
+export const REACH = 2.5;
 /** Levels this close together, in percent points, count as agreeing. */
-export const AGREE_WITHIN = 0.6;
+export const AGREE_WITHIN = 0.3;
 
 /** Distance from the top, 0 to 1, for a percent from the starting price. */
 export const place = (pct: number, y: Range) => (y.hi - pct) / (y.hi - y.lo);
@@ -19,14 +19,14 @@ export const place = (pct: number, y: Range) => (y.hi - pct) / (y.hi - y.lo);
 /** The opening view: every marked level the markets have nearby, with some room. */
 export function frame(views: MarketView[], candles: Candle[]): Range {
   const marks = views.flatMap((v) =>
-    [v.profile.callWall, v.profile.putWall, v.profile.flip].flatMap((l) => {
+    [v.profile.callWall, v.profile.putWall].flatMap((l) => {
       const pct = l === null ? Infinity : pctFrom(v.base, l);
-      return Math.abs(pct) <= 5.2 ? [pct] : [];
+      return Math.abs(pct) <= 1.4 ? [pct] : [];
     })
   );
   return {
-    lo: Math.min(-2.2, ...marks, ...candles.map((c) => c.low)) - 0.6,
-    hi: Math.max(2.2, ...marks, ...candles.map((c) => c.high)) + 0.6,
+    lo: Math.min(-0.55, ...marks, ...candles.map((c) => c.low)) - 0.12,
+    hi: Math.max(0.55, ...marks, ...candles.map((c) => c.high)) + 0.12,
   };
 }
 
@@ -52,26 +52,6 @@ export function bands(view: MarketView, y: Range): Band[] {
   return out;
 }
 
-/** Rows closer than this, as a share of the board's height, cannot both hold text. */
-const LINE = 0.031;
-
-/**
- * The strikes that get their numbers written out. When rows are thin or cut off
- * at the edge, the ones that matter most go first.
- */
-export function labelled(list: Band[], first: (number | null)[]): Set<number> {
-  const rank = (b: Band) => (first.includes(b.row.strike) ? Infinity : Math.abs(b.row.total.gex));
-  const taken: number[] = [];
-  const out = new Set<number>();
-  for (const b of [...list].sort((a, c) => rank(c) - rank(a) || a.top - c.top)) {
-    const mid = b.top + b.height / 2;
-    if (mid < LINE / 2 || mid > 1 - LINE / 2 || taken.some((t) => Math.abs(t - mid) < LINE)) continue;
-    taken.push(mid);
-    out.add(b.row.strike);
-  }
-  return out;
-}
-
 /** The biggest single cell in a market, so its colours use the full range. */
 export function peak(view: MarketView, counted: Column[] = BUCKETS): number {
   return Math.max(0, ...view.heat.flatMap((r) => counted.map((c) => Math.abs(r[c].gex))));
@@ -88,21 +68,21 @@ export function heatStep(value: number, max: number): number {
   return Math.min(8, 1 + Math.floor(((Math.min(1, share) ** CURVE - floor) / (1 - floor)) * 8));
 }
 
-export type LevelKind = "slow" | "tip" | "speed";
+export type LevelKind = "slow" | "speed";
 export interface SharedLevel {
   kind: LevelKind;
   /** the level in each market, or null when it has none */
   levels: (number | null)[];
-  /** percent from the price now, averaged over the markets that have one */
+  /** percent from the starting price, averaged over the markets that have one */
   pct: number | null;
   agree: boolean;
 }
 
-/** Do the markets have this level at the same distance from their own price? */
+/** Do the markets have this level at the same distance from their own starting price? */
 export function sharedLevels(views: MarketView[]): Record<LevelKind, SharedLevel> {
   const read = (kind: LevelKind, pick: (v: MarketView) => number | null): SharedLevel => {
     const levels = views.map(pick);
-    const pcts = views.flatMap((v, i) => (levels[i] === null ? [] : [pctFrom(v.spot, levels[i] as number)]));
+    const pcts = views.flatMap((v, i) => (levels[i] === null ? [] : [pctFrom(v.base, levels[i] as number)]));
     const gap = pcts.length > 0 ? Math.max(...pcts) - Math.min(...pcts) : 0;
     return {
       kind,
@@ -113,30 +93,20 @@ export function sharedLevels(views: MarketView[]): Record<LevelKind, SharedLevel
   };
   return {
     slow: read("slow", (v) => v.profile.callWall),
-    tip: read("tip", (v) => v.profile.flip),
     speed: read("speed", (v) => v.profile.putWall),
   };
 }
 
-/** The live headline. */
-export function verdict(views: MarketView[]): { title: string; mood: "calm" | "jumpy" | "split" } {
-  const calm = views.filter((v) => zoneOf(v.profile) === "calm").length;
-  const n = views.length;
-  if (n === 1) return { title: `${views[0].name} Looks ${calm ? "Calm" : "Jumpy"}`, mood: calm ? "calm" : "jumpy" };
-  if (calm === n) return { title: "All Three Markets Look Calm", mood: "calm" };
-  if (calm === 0) return { title: "All Three Markets Look Jumpy", mood: "jumpy" };
-  return { title: calm === 1 ? "1 of 3 Markets Looks Calm" : `${calm} of ${n} Markets Look Calm`, mood: "split" };
+/** What the agreement means, in one sentence that holds still while the price moves. */
+export function agreementText(views: MarketView[]): string {
+  const { slow, speed } = sharedLevels(views);
+  const near = [slow, speed].filter((l) => l.agree).sort((a, b) => Math.abs(a.pct ?? 0) - Math.abs(b.pct ?? 0))[0];
+  if (!near) return "The three markets disagree here, which is a weaker signal.";
+  return `All three agree: moves may ${near.kind === "slow" ? "slow" : "speed up"} near ${formatLevel(near.levels[0] as number)} on the ${views[0].name}.`;
 }
 
-/** What the agreement means, in one sentence about the nearest level they share. */
-export function agreementText({ slow, speed }: Record<LevelKind, SharedLevel>): string {
-  const near = [slow, speed]
-    .filter((l) => l.agree)
-    .sort((a, b) => Math.abs(a.pct ?? 0) - Math.abs(b.pct ?? 0))[0];
-  if (!near) return "The markets disagree on these levels, which is a weaker signal.";
-  const verb = near.kind === "slow" ? "slow" : "speed up";
-  const pct = near.pct ?? 0;
-  return formatPct(pct) === "0.0%"
-    ? `All three agree: moves may ${verb} right at the current price.`
-    : `All three agree: moves may ${verb} about ${Math.abs(pct).toFixed(1)}% ${pct > 0 ? "above" : "below"} the current price.`;
+/** The smallest label step that leaves room for the numbers, given pixels per point. */
+export function labelStep(base: number, pxPerPoint: number): number {
+  const steps = base >= 1000 ? [5, 10, 20, 50, 100, 200] : [1, 2, 5, 10, 20];
+  return steps.find((s) => s * pxPerPoint >= 24) ?? steps[steps.length - 1];
 }

@@ -5,10 +5,10 @@ import { ArrowsOutSimple, DotsSixVertical, Star } from "@phosphor-icons/react";
 import { useChain } from "./chain-provider";
 import { Pct } from "./pct";
 import {
-  COLUMN_LABEL, COLUMNS, formatCell, gridItems, heatLevel, heatUnit, MOVE_LIMIT, strongest, visibleRows,
+  COLUMN_LABEL, COLUMNS, formatCell, gridItems, heatLevel, heatUnit, strongest, visibleRows,
   type Column, type MarketView,
 } from "@/lib/heatmap";
-import { calmIsAbove, formatLevel, formatPct, zoneOf } from "@/lib/levels";
+import { formatLevel, formatPct, leanOf } from "@/lib/levels";
 
 export interface Pick {
   market: string;
@@ -40,13 +40,12 @@ export function HeatPanel({ view, rows: count, step, pick, twin, onPick, onHover
   const drag = useRef<{ y: number; move: number; moved: boolean } | null>(null);
   const { profile, spot, base, name } = view;
   const { flip, callWall, putWall } = profile;
-  const zone = zoneOf(profile);
+  const lean = leanOf(profile);
   const rows = visibleRows(view, count, step);
   const top = strongest(view);
   const max = Math.abs(top?.total.gex ?? 0);
   const { size: unit, word } = heatUnit(max);
   const items = gridItems(rows, spot, flip);
-  const calmAbove = calmIsAbove(profile);
   const counted = (c: Column) => c === "total" || expiryFilter === "all" || expiryFilter === c;
 
   const mine = pick?.market === view.id ? pick : null;
@@ -101,7 +100,7 @@ export function HeatPanel({ view, rows: count, step, pick, twin, onPick, onHover
       if (!d) return;
       const dy = e.clientY - d.y;
       if (Math.abs(dy) > 3) d.moved = true;
-      if (d.moved) setMove(Math.max(-MOVE_LIMIT, Math.min(MOVE_LIMIT, d.move - (dy / ROW) * rowPct)));
+      if (d.moved) setMove(d.move - (dy / ROW) * rowPct);
     },
     onPointerUp: () => {
       const tapped = drag.current && !drag.current.moved;
@@ -148,12 +147,11 @@ export function HeatPanel({ view, rows: count, step, pick, twin, onPick, onHover
       continue;
     }
     const { row } = item;
-    const calm = flip === null ? zone === "calm" : row.strike >= flip === calmAbove;
     const tag = row.strike === callWall ? "slow" : row.strike === putWall ? "speed" : undefined;
     const lit = mine?.strike === row.strike || twin === row.strike;
     cells.push(
       <div key={row.strike} role="row" className="hm-row" style={{ top: at }} data-lit={lit || undefined}>
-        <div role="rowheader" className="hm-strike num" data-zone={calm ? "calm" : "jumpy"} data-tag={tag}>
+        <div role="rowheader" className="hm-strike num" data-tag={tag}>
           {formatLevel(row.strike)}
         </div>
         {COLUMNS.map((c) => {
@@ -191,7 +189,7 @@ export function HeatPanel({ view, rows: count, step, pick, twin, onPick, onHover
       <header className="hm-head">
         <h3>{name}</h3>
         <p className="num">{formatLevel(spot)}</p>
-        <span className="hm-badge" data-zone={zone}>{zone === "calm" ? "Calm" : "Jumpy"}</span>
+        <span className="hm-badge" data-lean={lean}>{lean === "slow" ? "Leans Slow" : "Leans Fast"}</span>
         {large && <span className="hm-unit">Pull in $ {word[0].toUpperCase() + word.slice(1)}</span>}
         {onOpen && (
           <button

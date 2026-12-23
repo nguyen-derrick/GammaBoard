@@ -3,12 +3,11 @@
 import { useId } from "react";
 import { ArrowCounterClockwise, Play, Stop } from "@phosphor-icons/react";
 import { useChain } from "./chain-provider";
-import { MOVE_LIMIT, MOVE_STEP } from "@/lib/heatmap";
 import { formatPct } from "@/lib/levels";
 
-/** Drag the price, or press play to walk it across the tipping points. */
+/** Drag the price, or press play to see the morning again. */
 export function PriceMover({ label }: { label?: string }) {
-  const { move, setMove, markets } = useChain();
+  const { move, setMove, markets, reach, imported } = useChain();
   const id = useId();
   return (
     <div className="gb-slide">
@@ -20,11 +19,11 @@ export function PriceMover({ label }: { label?: string }) {
         <input
           id={id}
           type="range"
-          min={-MOVE_LIMIT}
-          max={MOVE_LIMIT}
-          step={MOVE_STEP}
+          min={-reach.limit}
+          max={reach.limit}
+          step={reach.step}
           value={move}
-          aria-valuetext={`${formatPct(move)} from the starting price`}
+          aria-valuetext={`${formatPct(move)} from ${imported ? "the starting price" : "the real one"}`}
           onChange={(e) => setMove(Number(e.target.value))}
         />
       </div>
@@ -33,20 +32,22 @@ export function PriceMover({ label }: { label?: string }) {
   );
 }
 
-/** Plays the move, stops it, or puts the prices back. */
+/** Replays the morning, stops it, or puts a moved price back. */
 export function PlayButton() {
-  const { move, setMove, playing, play, stop, target } = useChain();
-  return playing ? (
+  const { move, setMove, playing, replay, stop, imported } = useChain();
+  if (playing) return (
     <button type="button" className="s-btn s-btn-main" onClick={stop}>
-      <Stop size={17} weight="fill" aria-hidden /> Stop
+      <Stop size={17} weight="fill" aria-hidden /> Skip to the End
     </button>
-  ) : move !== 0 ? (
-    <button type="button" className="s-btn s-btn-main" onClick={() => setMove(0)}>
-      <ArrowCounterClockwise size={17} weight="bold" aria-hidden /> Back to Start
+  );
+  if (move !== 0 || imported) return (
+    <button type="button" className="s-btn s-btn-main" disabled={move === 0} onClick={() => setMove(0)}>
+      <ArrowCounterClockwise size={17} weight="bold" aria-hidden /> Reset the Price
     </button>
-  ) : (
-    <button type="button" className="s-btn s-btn-main" onClick={play}>
-      <Play size={17} weight="fill" aria-hidden /> {target < 0 ? "Play a Price Drop" : "Play a Price Rise"}
+  );
+  return (
+    <button type="button" className="s-btn s-btn-main" onClick={replay}>
+      <Play size={17} weight="fill" aria-hidden /> Replay the Morning
     </button>
-    );
+  );
 }

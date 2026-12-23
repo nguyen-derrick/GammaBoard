@@ -5,8 +5,8 @@
  */
 
 import { EXPIRY_META, type ExpiryFilter } from "./chain";
-import { buildProfile, formatDollars, gexByStrike, rowGex, type ChainRow, type ExpiryBucket, type GexProfile, type StrikeGex } from "./gex";
-import { calmIsAbove, formatLevel, pctFrom } from "./levels";
+import { buildProfile, formatDollars, rowGex, type ChainRow, type ExpiryBucket, type GexProfile } from "./gex";
+import { formatLevel } from "./levels";
 
 export const BUCKETS = Object.keys(EXPIRY_META) as ExpiryBucket[];
 export type Column = ExpiryBucket | "total";
@@ -16,9 +16,10 @@ export const COLUMN_LABEL: Record<Column, string> = {
   total: "Total",
 };
 
-/** The price can move this many percent either way, in steps of 0.1%. */
-export const MOVE_LIMIT = 6;
-export const MOVE_STEP = 0.1;
+/** How far the price can be moved either way, and in what steps, in percent. */
+export const DAY_MOVE = { limit: 1.5, step: 0.05 };
+/** Loaded data can span months of strikes, so it gets more room. */
+export const OWN_MOVE = { limit: 6, step: 0.1 };
 
 export interface Cell {
   gex: number;
@@ -47,7 +48,7 @@ const round1 = (v: number) => Math.round(v * 10) / 10;
 export function movePrice(base: number, pct: number): number {
   const moved = base * (1 + pct / 100);
   if (pct === 0) return base;
-  return base >= 1000 ? Math.round(moved) : base >= 10 ? round1(moved) : Number(moved.toFixed(4));
+  return base >= 1000 ? round1(moved) : base >= 10 ? Number(moved.toFixed(2)) : Number(moved.toFixed(4));
 }
 
 /** Pull and open contracts for every strike, by time left and in total. */
@@ -86,25 +87,16 @@ export function buildView(
 const FAINT = 0.02;
 
 /**
- * Slow-Down and Speed-Up levels are set at the starting price and hold still
- * while the price moves, so they can be read as fixed marks. Only the colours
- * are worked out again at each new price. Each level is looked for on its own
- * side of the tipping point, so it never contradicts the zone it sits in.
+ * The three marked levels are set at the starting price and hold still while
+ * the price moves, so they can be read as fixed marks. Only the colours are
+ * worked out again at each new price.
  */
-export function startLevels(rows: ChainRow[], base: number): Pick<GexProfile, "callWall" | "putWall"> {
-  const profile = buildProfile(rows, base);
-  const above = calmIsAbove(profile);
-  const calm = (strike: number) => profile.flip === null || strike >= profile.flip === above;
-  const jumpy = (strike: number) => profile.flip === null || !calm(strike);
-  let slow: StrikeGex | null = null;
-  let speed: StrikeGex | null = null;
-  for (const s of gexByStrike(rows, base)) {
-    if (s.gex > (slow?.gex ?? 0) && calm(s.strike)) slow = s;
-    if (s.gex < (speed?.gex ?? 0) && jumpy(s.strike)) speed = s;
-  }
-  const max = Math.max(slow?.gex ?? 0, -(speed?.gex ?? 0));
-  const keep = (s: StrikeGex | null) => (s && Math.abs(s.gex) >= max * FAINT ? s.strike : null);
-  return { callWall: keep(slow), putWall: keep(speed) };
+export function startLevels(rows: ChainRow[], base: number): Pick<GexProfile, "callWall" | "putWall" | "flip"> {
+  const { callWall, putWall, flip, strikes } = buildProfile(rows, base);
+  const size = (strike: number | null) => Math.abs(strikes.find((s) => s.strike === strike)?.gex ?? 0);
+  const max = Math.max(size(callWall), size(putWall));
+  const keep = (strike: number | null) => (size(strike) >= max * FAINT ? strike : null);
+  return { callWall: keep(callWall), putWall: keep(putWall), flip };
 }
 
 /** The strike with the biggest total pull, in either direction. */
@@ -228,19 +220,4 @@ export function sameDistance(view: MarketView, pct: number, count: number): Heat
     (best, r) => (best === null || Math.abs(r.strike - target) < Math.abs(best.strike - target) ? r : best),
     null
   );
-}
-
-/**
- * How far the play button moves the prices: just past the last tipping point
- * it can reach, in the direction where most of them are.
- */
-export function playTarget(views: MarketView[]): number {
-  const flips = views
-    .filter((v) => v.profile.flip !== null)
-    .map((v) => pctFrom(v.base, v.profile.flip as number));
-  const up = flips.filter((p) => p > 0).length;
-  const sign = up > flips.length - up ? 1 : -1;
-  const inReach = flips.map((p) => p * sign).filter((p) => p > 0 && p < MOVE_LIMIT);
-  const far = inReach.length > 0 ? Math.max(...inReach) + 0.5 : MOVE_LIMIT;
-  return sign * Math.min(MOVE_LIMIT, round1(far));
 }

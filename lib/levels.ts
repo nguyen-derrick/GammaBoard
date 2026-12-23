@@ -6,23 +6,24 @@
 
 import { formatDollars, type GexProfile } from "./gex";
 
-export type Zone = "calm" | "jumpy";
+/** Which way the pull leans when every price is added up. */
+export type Lean = "slow" | "fast";
 
 /** Distance from the price now to a level, in percent of the price now. */
 export function pctFrom(price: number, level: number): number {
   return price > 0 ? (level / price - 1) * 100 : 0;
 }
 
-/** "+1.5%", "−4.4%", "0.0%" */
+/** "+1.5%", "−4.4%", "+0.25%", "0.0%": two decimals only for the small ones. */
 export function formatPct(pct: number): string {
-  const abs = Math.abs(pct).toFixed(1);
-  if (abs === "0.0") return "0.0%";
-  return `${pct > 0 ? "+" : "−"}${abs}%`;
+  const size = Math.abs(pct);
+  if (size < 0.005) return "0.0%";
+  return `${pct > 0 ? "+" : "−"}${size < 0.995 ? size.toFixed(2) : size.toFixed(1)}%`;
 }
 
-/** "up", "down", or "level" once rounded to the one decimal we print. */
+/** "up", "down", or "level" once rounded to what we print. */
 export function direction(pct: number): "up" | "down" | "level" {
-  if (Math.abs(pct).toFixed(1) === "0.0") return "level";
+  if (Math.abs(pct) < 0.005) return "level";
   return pct > 0 ? "up" : "down";
 }
 
@@ -35,52 +36,23 @@ export function formatLevel(value: number): string {
   });
 }
 
-export function zoneOf(profile: GexProfile): Zone {
-  return profile.netGex >= 0 ? "calm" : "jumpy";
+export function leanOf(profile: GexProfile): Lean {
+  return profile.netGex >= 0 ? "slow" : "fast";
 }
 
-/** Is the calm side the one above the tipping point? */
-export function calmIsAbove(profile: GexProfile): boolean {
-  const { flip, spot } = profile;
-  if (flip === null) return true;
-  return (zoneOf(profile) === "calm") === (spot >= flip);
-}
-
-/** One sentence that reads the whole picture. */
-export function readPicture(profile: GexProfile): {
-  zone: Zone;
-  name: string;
-  text: string;
-} {
-  const zone = zoneOf(profile);
-  const calm = zone === "calm";
-  const name = calm ? "Calm zone" : "Jumpy zone";
-  const size = calm ? "smaller" : "bigger";
-  const { flip, spot } = profile;
-
-  if (flip === null) {
-    return {
-      zone,
-      name,
-      text: `moves tend to be ${size} here, and there is no tipping point in range.`,
-    };
-  }
-
-  const pct = pctFrom(spot, flip);
-  const away = `${Math.abs(pct).toFixed(1)}%`;
-  if (Math.abs(pct) < 1) {
-    return {
-      zone,
-      name,
-      text: `moves tend to be ${size} here, but the tipping point is only ${away} away.`,
-    };
-  }
+/** One sentence that adds the whole picture up. */
+export function readPicture(profile: GexProfile): { lean: Lean; name: string; text: string } {
+  const { flip, spot, netGex } = profile;
+  const lean = leanOf(profile);
+  const away = flip === null ? 0 : pctFrom(spot, flip);
+  const tip =
+    flip === null ? "There is no tipping point in range."
+    : Math.abs(away) < 0.15 ? "The price is right by its tipping point."
+    : `The tipping point is ${formatPct(Math.abs(away)).slice(1)} ${away > 0 ? "higher" : "lower"}.`;
   return {
-    zone,
-    name,
-    text: calm
-      ? `moves tend to be smaller here, with ${away} of room before the market may turn jumpy.`
-      : `moves tend to be bigger here, and calm may return about ${away} ${pct > 0 ? "higher" : "lower"}.`,
+    lean,
+    name: lean === "slow" ? "Leans Slow" : "Leans Fast",
+    text: `overall, firms may trade about ${formatDollars(Math.abs(netGex))} ${lean === "slow" ? "against" : "along with"} a 1% move. ${tip}`,
   };
 }
 
@@ -146,13 +118,4 @@ export function spread(
     for (let k = 0; k < g.count; k++, rank++) out[order[rank].i] = base + rank * gap;
   }
   return out;
-}
-
-/** The smallest nudge that keeps a label clear of others, or 0 when there is no room. */
-export function stepAside(at: number, busy: number[], gap: number, min: number, max: number): number {
-  for (let i = 0; i <= 40; i++) {
-    const d = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 2;
-    if (at + d > min && at + d < max && busy.every((b) => Math.abs(b - at - d) >= gap)) return d;
-  }
-  return 0;
 }

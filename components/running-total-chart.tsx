@@ -62,7 +62,7 @@ export function RunningTotalChart({ profile }: { profile: GexProfile }) {
         ))}
         {(["above", "below"] as const).map((side) => (
           <g key={side} clipPath={`url(#gb-${side})`}>
-            <path d={area} fill={side === "above" ? "var(--calm)" : "var(--jumpy)"} />
+            <path d={area} fill={side === "above" ? "var(--slow-soft)" : "var(--fast-soft)"} />
             <path d={`M${points}`} fill="none" stroke={side === "above" ? "var(--pos)" : "var(--neg)"} strokeWidth={2.5} strokeLinejoin="round" />
           </g>
         ))}

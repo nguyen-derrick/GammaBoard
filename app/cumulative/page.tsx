@@ -6,7 +6,7 @@ import { pageMeta } from "@/lib/meta";
 
 export const metadata: Metadata = pageMeta(
   "Running Total Across Price Levels",
-  "The pull at every price level added up from lowest to highest, with the point where the total turns from jumpy to calm."
+  "The pull at every price level added up from lowest to highest, with the point where the total crosses zero."
 );
 
 export default function CumulativePage() {

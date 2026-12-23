@@ -1,46 +1,47 @@
 import { describe, expect, it } from "vitest";
-import { AHEAD, candleTime, HISTORY, movedCandles, weekSoFar } from "./candles";
-import { SCENARIOS, TICKERS, type ScenarioId, type TickerId } from "./chain";
+import { candleTime, HISTORY, MORNING, movedCandles, PLAYED, timeMarks } from "./candles";
+import { TICKERS } from "./chain";
 
-const every = (Object.keys(SCENARIOS) as ScenarioId[]).flatMap((s) => (Object.keys(TICKERS) as TickerId[]).map((t) => [t, s] as const));
-
-describe("weekSoFar", () => {
-  it("is the same every time and ends at the starting price", () => {
-    for (const [t, s] of every) {
-      const week = weekSoFar(t, s, 1.5);
-      expect(week).toHaveLength(HISTORY);
-      expect(week).toEqual(weekSoFar(t, s, 1.5));
-      expect(week[HISTORY - 1].close).toBe(0);
-    }
+describe("the morning", () => {
+  it("runs from 9:30 to 10:08 and ends on the last price", () => {
+    expect(MORNING).toHaveLength(39);
+    expect(candleTime(0)).toBe("9:30 AM");
+    expect(candleTime(HISTORY - 1)).toBe("10:08 AM");
+    expect(MORNING[HISTORY - 1].close).toBe(0);
   });
   it("draws candles that hold together", () => {
-    for (const [t, s] of every) {
-      weekSoFar(t, s, 1.5).forEach((c, i, all) => {
-        expect(c.high).toBeGreaterThanOrEqual(Math.max(c.open, c.close));
-        expect(c.low).toBeLessThanOrEqual(Math.min(c.open, c.close));
-        if (i > 0) expect(c.open).toBe(all[i - 1].close);
-      });
+    for (const c of MORNING) {
+      expect(c.high).toBeGreaterThanOrEqual(Math.max(c.open, c.close));
+      expect(c.low).toBeLessThanOrEqual(Math.min(c.open, c.close));
     }
   });
-  it("stays under the Slow-Down level", () => {
-    for (const c of weekSoFar("SPX", "baseline", 1.5).slice(1)) expect(c.close).toBeLessThan(1.5);
+  it("opens each minute close to where the last one ended", () => {
+    MORNING.slice(1).forEach((c, i) => expect(Math.abs(c.open - MORNING[i].close)).toBeLessThan(0.03));
+  });
+  it("covers the day's low and high", () => {
+    const price = (pct: number) => TICKERS.SPX.spot * (1 + pct / 100);
+    expect(price(Math.min(...MORNING.map((c) => c.low)))).toBeCloseTo(7301.8, 1);
+    expect(price(Math.max(...MORNING.map((c) => c.high)))).toBeCloseTo(7347.8, 1);
   });
 });
 
 describe("movedCandles", () => {
-  it("joins up and ends where the price is", () => {
-    const list = movedCandles([-0.5, -1, -0.8, -1.5, -2], 2);
-    expect(list.map((c) => [c.open, c.close])).toEqual([[0, -1], [-1, -1.5], [-1.5, -2]]);
-    expect(movedCandles([], 8)).toEqual([]);
+  it("joins up from the last price to the new one", () => {
+    for (const to of [-1.5, -0.3, 0.05, 0.8]) {
+      const list = movedCandles(to);
+      expect(list.length).toBeLessThanOrEqual(PLAYED);
+      expect(list[0].open).toBe(0);
+      expect(list[list.length - 1].close).toBeCloseTo(to, 10);
+      list.slice(1).forEach((c, i) => expect(c.open).toBeCloseTo(list[i].close, 10));
+    }
+    expect(movedCandles(0)).toEqual([]);
   });
 });
 
-describe("candleTime", () => {
-  it("names the quarter hour", () => {
-    expect(candleTime(0)).toBe("Mon 9:30 AM");
-    expect(candleTime(3)).toBe("Mon 10:15 AM");
-    expect(candleTime(HISTORY)).toBe("Fri 10:30 AM");
-    expect(candleTime(HISTORY + AHEAD - 1)).toBe("Fri 3:45 PM");
-    expect(candleTime(HISTORY + AHEAD)).toBe("");
+describe("time axis", () => {
+  it("counts on past noon", () => {
+    expect(candleTime(149)).toBe("11:59 AM");
+    expect(candleTime(210)).toBe("1:00 PM");
+    expect(timeMarks.slice(0, 3).map((t) => t.label)).toEqual(["9:30", "9:40", "9:50"]);
   });
 });

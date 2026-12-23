@@ -72,7 +72,7 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
       </div>
 
       {errors.length > 0 && (
-        <ul role="alert" className="mt-3 rounded-xl bg-[var(--jumpy)] px-4 py-3 text-sm leading-relaxed text-neg">
+        <ul role="alert" className="mt-3 rounded-xl bg-[var(--fast-soft)] px-4 py-3 text-sm leading-relaxed text-neg">
           {errors.slice(0, 5).map((err, i) => <li key={i}>{err}</li>)}
           {errors.length > 5 && <li>And {errors.length - 5} more.</li>}
         </ul>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterByExpiry, generateChain, SCENARIOS, TICKERS, type ExpiryFilter, type ScenarioId, type TickerId } from "./chain";
+import { filterByExpiry, modelChain, TICKERS, type ExpiryFilter, type TickerId } from "./chain";
 import { gexByStrike } from "./gex";
 import {
   BUCKETS,
@@ -9,42 +9,35 @@ import {
   gridItems,
   heatLevel,
   heatUnit,
-  MOVE_LIMIT,
   movePrice,
-  playTarget,
   sameDistance,
   strongest,
   visibleRows,
 } from "./heatmap";
-import { calmIsAbove, pctFrom, zoneOf } from "./levels";
+import { pctFrom } from "./levels";
 
 const IDS = Object.keys(TICKERS) as TickerId[];
-const DAYS = Object.keys(SCENARIOS) as ScenarioId[];
+const FILTERS = ["all", ...BUCKETS] as ExpiryFilter[];
 
-const view = (id: TickerId, day: ScenarioId = "baseline", pct = 0, filter: ExpiryFilter = "all") => {
-  const { rows, spot } = generateChain(id, day);
-  return buildView({ id, name: TICKERS[id].short, base: spot, rows, rowStep: id === "SPX" ? 50 : 5 }, pct, filter);
+const view = (id: TickerId, pct = 0, filter: ExpiryFilter = "all") => {
+  const { rows, spot } = modelChain(id);
+  return buildView({ id, name: TICKERS[id].short, base: spot, rows, rowStep: 0 }, pct, filter);
 };
-const three = (day: ScenarioId, pct = 0, filter: ExpiryFilter = "all") => IDS.map((id) => view(id, day, pct, filter));
 
 describe("marked levels", () => {
-  it("always sit on their own side of the tipping point", () => {
-    for (const day of DAYS)
-      for (const filter of ["all", ...BUCKETS] as ExpiryFilter[])
-        for (const { profile } of three(day, 0, filter)) {
-          if (profile.flip === null) continue;
-          const calm = (s: number) => s >= (profile.flip as number) === calmIsAbove(profile);
-          if (profile.callWall !== null) expect(calm(profile.callWall)).toBe(true);
-          if (profile.putWall !== null) expect(calm(profile.putWall)).toBe(false);
-        }
+  it("hold still while the price moves, for every time-left choice", () => {
+    for (const id of IDS) for (const f of FILTERS) {
+      const { callWall, putWall, flip } = view(id, 0, f).profile;
+      for (const pct of [-1.5, -0.4, 0.15, 1.5]) expect(view(id, pct, f).profile).toMatchObject({ callWall, putWall, flip });
+    }
   });
 });
 
 describe("cell data", () => {
   it("adds up to the same totals as the profile, for every time-left choice", () => {
-    for (const filter of ["all", ...BUCKETS] as ExpiryFilter[]) {
-      const v = view("SPX", "baseline", -2, filter);
-      const direct = gexByStrike(filterByExpiry(generateChain("SPX", "baseline").rows, filter), v.spot);
+    for (const filter of FILTERS) {
+      const v = view("SPX", -1, filter);
+      const direct = gexByStrike(filterByExpiry(modelChain("SPX").rows, filter), v.spot);
       for (const s of direct) {
         const row = v.heat.find((r) => r.strike === s.strike)!;
         expect(row.total.gex).toBeCloseTo(s.gex, 2);
@@ -55,7 +48,7 @@ describe("cell data", () => {
   });
   it("keeps every time-left column when one is chosen", () => {
     const all = view("QQQ").heat;
-    const week = view("QQQ", "baseline", 0, "weekly").heat;
+    const week = view("QQQ", 0, "weekly").heat;
     all.forEach((row, i) => {
       for (const b of BUCKETS) expect(week[i][b].gex).toBeCloseTo(row[b].gex, 6);
       expect(week[i].total.gex).toBeCloseTo(row.weekly.gex, 6);
@@ -79,46 +72,28 @@ describe("cell data", () => {
 
 describe("shared percent move", () => {
   it("moves all three by the same percent", () => {
-    for (const pct of [-6, -3.3, 0.1, 4.2, 6]) {
-      for (const v of three("baseline", pct)) expect(pctFrom(v.base, v.spot)).toBeCloseTo(pct, 1);
-    }
+    for (const pct of [-1.5, -0.35, 0.05, 1.5])
+      for (const id of IDS) expect(pctFrom(view(id).base, view(id, pct).spot)).toBeCloseTo(pct, 2);
   });
-  it("starts exactly on the opening prices", () => {
-    expect(IDS.map((id) => view(id).spot)).toEqual([6800, 680, 610]);
-    expect(movePrice(6800, 0)).toBe(6800);
-  });
-  it("play crosses every tipping point within reach", () => {
-    for (const day of ["baseline", "trend"] as ScenarioId[]) {
-      const start = three(day);
-      const target = playTarget(start);
-      const end = three(day, target);
-      start.forEach((v, i) => expect(zoneOf(end[i].profile)).not.toBe(zoneOf(v.profile)));
-    }
-    expect(playTarget(three("baseline"))).toBeLessThan(0);
-    expect(playTarget(three("trend"))).toBeGreaterThan(0);
-  });
-  it("play never leaves the slider range", () => {
-    for (const day of DAYS) for (const f of ["all", ...BUCKETS] as ExpiryFilter[]) {
-      expect(Math.abs(playTarget(three(day, 0, f)))).toBeLessThanOrEqual(MOVE_LIMIT);
-    }
+  it("starts exactly on the real prices", () => {
+    expect(IDS.map((id) => view(id).spot)).toEqual([7334.2, 730.36, 672.73]);
+    expect(movePrice(7334.2, 0)).toBe(7334.2);
   });
 });
 
 describe("rows on show", () => {
-  it("opens with the three S&P 500 levels in view", () => {
+  it("opens with both S&P 500 levels in view", () => {
     const v = view("SPX");
-    const rows = visibleRows(v, 11);
-    expect(rows).toHaveLength(11);
-    expect(rows.map((r) => r.strike)).toEqual(expect.arrayContaining([6900, 6500]));
-    expect(gridItems(rows, v.spot, v.profile.flip)).toContainEqual({ kind: "tip", where: "in" });
-    expect(strongest(v)?.strike).toBe(6900);
+    const rows = visibleRows(v, 14);
+    expect(rows).toHaveLength(14);
+    expect(rows.map((r) => r.strike)).toEqual(expect.arrayContaining([7330, 7345]));
+    expect(strongest(v)?.strike).toBe(7330);
   });
   it("keeps the row count, the price and any level inside the window, always", () => {
-    for (const id of IDS) for (const day of DAYS) for (const f of ["all", ...BUCKETS] as ExpiryFilter[]) for (const pct of [-6, -4.2, 0, 4.2, 6]) for (const count of [11, 14]) {
-      const v = view(id, day, pct, f);
-      const rows = visibleRows(v, count);
-      const strikes = rows.map((r) => r.strike);
-      expect(rows).toHaveLength(count);
+    for (const id of IDS) for (const f of FILTERS) for (const pct of [-1.5, -0.6, 0, 0.6, 1.5]) for (const count of [11, 14, 22]) {
+      const v = view(id, pct, f);
+      const strikes = visibleRows(v, count).map((r) => r.strike);
+      expect(strikes).toHaveLength(count);
       expect(strikes[0]).toBeGreaterThan(v.spot);
       expect(strikes[count - 1]).toBeLessThanOrEqual(v.spot);
       for (const wall of [v.profile.callWall, v.profile.putWall]) {
@@ -128,20 +103,19 @@ describe("rows on show", () => {
   });
   it("puts the price and tipping lines in price order", () => {
     const v = view("SPX");
-    const items = gridItems(visibleRows(v, 12), v.spot, v.profile.flip);
-    const label = items.map((i) => (i.kind === "strike" ? i.row.strike : i.kind));
-    expect(label.indexOf("price")).toBe(label.indexOf(6850) + 1);
-    expect(label.indexOf("tip")).toBe(label.indexOf(6650) + 1);
+    const label = gridItems(visibleRows(v, 14), v.spot, 7342).map((i) => (i.kind === "strike" ? i.row.strike : i.kind));
+    expect(label.indexOf("price")).toBe(label.indexOf(7335) + 1);
+    expect(label.indexOf("tip")).toBe(label.indexOf(7345) + 1);
   });
   it("still shows a tipping line when the point is out of view or missing", () => {
     const v = view("SPX");
     const rows = visibleRows(v, 12);
-    expect(gridItems(rows, 6800, 6000).at(-1)).toEqual({ kind: "tip", where: "below" });
-    expect(gridItems(rows, 6800, 9000)[0]).toEqual({ kind: "tip", where: "above" });
-    expect(gridItems(rows, 6800, null).at(-1)).toEqual({ kind: "tip", where: "none" });
+    expect(gridItems(rows, 7334, 6000).at(-1)).toEqual({ kind: "tip", where: "below" });
+    expect(gridItems(rows, 7334, 9000)[0]).toEqual({ kind: "tip", where: "above" });
+    expect(gridItems(rows, 7334, null).at(-1)).toEqual({ kind: "tip", where: "none" });
   });
   it("finds the matching level in another market", () => {
-    expect(sameDistance(view("SPY"), pctFrom(6800, 6900), 12)?.strike).toBe(690);
+    expect(sameDistance(view("SPY"), pctFrom(7334.2, 7355), 12)?.strike).toBe(732);
   });
 });
 

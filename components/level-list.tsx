@@ -9,7 +9,7 @@ export function LevelList({ profile }: { profile: GexProfile }) {
     <div className="gb-list">
       <ul>
         <Level name="Slow-Down Level" trader="call wall" color="var(--pos)" text="var(--pos-text)" price={spot} level={callWall} about="Moves tend to lose steam near this price." />
-        <Level name="Tipping Point" trader="gamma flip" color="var(--s-dim)" text="var(--s-ink)" price={spot} level={flip} about="The line between a calm market and a jumpy one." />
+        <Level name="Tipping Point" trader="gamma flip" color="var(--s-dim)" text="var(--s-ink)" price={spot} level={flip} about="Where the total pull switches sides." />
         <Level name="Speed-Up Level" trader="put wall" color="var(--neg)" text="var(--neg-text)" price={spot} level={putWall} about="Moves may pick up speed near this price." />
       </ul>
     </div>

@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useChain } from "./chain-provider";
 import { Pct } from "./pct";
 import type { GexProfile } from "@/lib/gex";
-import { calmIsAbove, formatLevel, formatPct, niceTicks, pctFrom, spread, zoneOf } from "@/lib/levels";
+import { formatLevel, formatPct, niceTicks, pctFrom, spread } from "@/lib/levels";
 
 interface Tag {
   kind: "slow" | "price" | "tip" | "speed";
@@ -20,6 +21,7 @@ interface Tag {
  * The scale is fixed around the starting price so only the price moves.
  */
 export function Ladder({ profile, baseSpot, market }: { profile: GexProfile; baseSpot: number; market: string }) {
+  const { reach } = useChain();
   const box = useRef<HTMLDivElement>(null);
   const [H, setH] = useState(424);
   useEffect(() => {
@@ -43,9 +45,10 @@ export function Ladder({ profile, baseSpot, market }: { profile: GexProfile; bas
   }
 
   const walls = [callWall, putWall].filter((v): v is number => v !== null);
-  const shown = flip !== null && Math.abs(flip / baseSpot - 1) < 0.09 ? [...walls, flip] : walls;
-  const lo = Math.min(baseSpot * 0.93, ...shown.map((v) => v - baseSpot * 0.01));
-  const hi = Math.max(baseSpot * 1.07, ...shown.map((v) => v + baseSpot * 0.01));
+  const half = (reach.limit * 1.17) / 100;
+  const shown = flip !== null && Math.abs(flip / baseSpot - 1) < half * 1.3 ? [...walls, flip] : walls;
+  const lo = Math.min(baseSpot * (1 - half), ...shown.map((v) => v - baseSpot * half * 0.14));
+  const hi = Math.max(baseSpot * (1 + half), ...shown.map((v) => v + baseSpot * half * 0.14));
   const y = (price: number) => ((hi - price) / (hi - lo)) * H;
 
   const rows = strikes.filter((s) => s.strike > lo && s.strike < hi);
@@ -54,8 +57,6 @@ export function Ladder({ profile, baseSpot, market }: { profile: GexProfile; bas
   const barH = Math.max(3, Math.min(12, (Number.isFinite(gap) ? (gap / (hi - lo)) * H : 12) * 0.62));
 
   const flipInView = flip !== null && flip > lo && flip < hi;
-  const calmAbove = calmIsAbove(profile);
-  const zone = zoneOf(profile);
 
   const tags: Tag[] = [];
   if (callWall !== null)
@@ -86,23 +87,8 @@ export function Ladder({ profile, baseSpot, market }: { profile: GexProfile; bas
       className="gb-ladder"
       ref={box}
       role="img"
-      aria-label={`${market} price ladder. Price now ${formatLevel(spot)}, in the ${zone} zone. Slow-Down Level ${describe(callWall)}. Tipping Point ${flip === null ? "none in range" : describe(flip)}. Speed-Up Level ${describe(putWall)}.`}
+      aria-label={`${market} price ladder. Price now ${formatLevel(spot)}. Slow-Down Level ${describe(callWall)}. Tipping Point ${flip === null ? "none in range" : describe(flip)}. Speed-Up Level ${describe(putWall)}.`}
     >
-      {flipInView ? (
-        <>
-          <div className="gb-tint" data-at="top" data-zone={calmAbove ? "calm" : "jumpy"} style={{ top: 0, height: y(flip) }}>
-            <span>{calmAbove ? "Calm Zone" : "Jumpy Zone"}</span>
-          </div>
-          <div className="gb-tint" data-at="bottom" data-zone={calmAbove ? "jumpy" : "calm"} style={{ top: y(flip), height: H - y(flip) }}>
-            <span>{calmAbove ? "Jumpy Zone" : "Calm Zone"}</span>
-          </div>
-        </>
-      ) : (
-        <div className="gb-tint" data-at="top" data-zone={zone} style={{ top: 0, height: H }}>
-          <span>{zone === "calm" ? "Calm Zone" : "Jumpy Zone"}</span>
-        </div>
-      )}
-
       {ticks.map((t) => (
         <span key={t} className="gb-tick" style={{ top: y(t) }}>{formatLevel(t)}</span>
       ))}

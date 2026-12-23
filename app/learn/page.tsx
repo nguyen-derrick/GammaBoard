@@ -11,7 +11,7 @@ export const metadata: Metadata = pageMeta(
 const WORDS: [string, string, string][] = [
   ["Slow-Down Level", "call wall", "Strongest slow-down pull."],
   ["Speed-Up Level", "put wall", "Strongest speed-up pull."],
-  ["Tipping Point", "gamma flip", "Where the pull switches sides."],
+  ["Tipping Point", "gamma flip", "Where the total pull switches sides."],
   ["Pull", "gamma exposure (GEX)", "Trading for each 1% move. The stronger the pull, the stronger the colour."],
   ["Big Expiry", "OPEX", "A date when many contracts end together."],
   ["1 Day Left", "0DTE", "Contracts on their last day."],
@@ -20,22 +20,22 @@ const WORDS: [string, string, string][] = [
 const LIMITS: [string, string][] = [
   ["It describes the size of moves, not the direction.", "The heatmaps say how a market may behave near a price, never where it goes next."],
   ["It relies on one common assumption.", "Calls are counted as slowing moves and puts as speeding them up. Public data does not reveal who holds which side."],
-  ["It opens with sample data.", "The contracts are generated to look like a typical day in each market. Real option data can be loaded on the Price Levels page."],
+  ["It opens on one real morning, with modelled contracts.", "Prices were read from a chart of December 23, 2026. The contracts are built to fit that morning’s pattern, and real option data can be loaded on the Price Levels page."],
 ];
 
 export default function LearnPage() {
   return (
     <>
       <Intro title="How to Read the Heatmaps" actions={<Link href="/" className="s-btn s-btn-main">See the Price Levels</Link>}>
-        Three short ideas behind the calm prices and the jumpy ones.
+        Three short ideas behind the prices that may slow the market or speed it up.
       </Intro>
 
       <div className="grid gap-5 min-[900px]:grid-cols-3">
         <Idea title="1. Every Option Needs Balancing" picture={<Balance />}>
           An option is a contract to buy or sell later at a set price. The firms on the other side don’t want to bet, so they trade the market itself to stay balanced. The more contracts at a price, the more they may need to trade near it.
         </Idea>
-        <Idea title="2. Balancing Can Calm or Stir" picture={<Sides />}>
-          Above the tipping point, firms tend to trade against the move, which may keep swings small. Below it, they tend to trade with the move, which may make swings bigger.
+        <Idea title="2. Balancing Slows or Speeds Moves" picture={<Sides />}>
+          Near a slow-down level, firms tend to trade against the move, which may keep swings small. Near a speed-up level, they tend to trade with the move, which may make swings bigger.
         </Idea>
         <Idea title="3. Busy Prices Hold On" picture={<Settle />}>
           Near a strong slow-down level, each push away tends to meet trading that pulls it back. The effect is often strongest just before contracts end, and can fade once they do.
@@ -97,11 +97,11 @@ function Balance() {
 
 function Sides() {
   const rows = [
-    { name: "Calm Zone", bg: "var(--calm)", color: "var(--pos)", text: "text-pos", firm: "Firms Sell", d: "M12 3v18M5 14l7 7 7-7" },
-    { name: "Jumpy Zone", bg: "var(--jumpy)", color: "var(--neg)", text: "text-neg", firm: "Firms Buy", d: "M12 21V3M5 10l7-7 7 7" },
+    { name: "Slow-Down Level", bg: "var(--slow-soft)", color: "var(--pos)", text: "text-pos", firm: "Firms Sell", d: "M12 3v18M5 14l7 7 7-7" },
+    { name: "Speed-Up Level", bg: "var(--fast-soft)", color: "var(--neg)", text: "text-neg", firm: "Firms Buy", d: "M12 21V3M5 10l7-7 7 7" },
   ];
   return (
-    <div className="grid w-full max-w-[300px] grid-cols-2 gap-2 text-center text-[13px]" role="img" aria-label="When the price rises, firms tend to sell in the calm zone and buy in the jumpy zone">
+    <div className="grid w-full max-w-[300px] grid-cols-2 gap-2 text-center text-[13px]" role="img" aria-label="When the price rises, firms tend to sell near a slow-down level and buy near a speed-up level">
       {rows.map((r) => (
         <div key={r.name} className="rounded-xl px-1 py-3" style={{ background: r.bg }}>
           <b className={`block text-sm font-semibold ${r.text}`}>{r.name}</b>

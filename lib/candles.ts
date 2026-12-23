@@ -1,11 +1,9 @@
 /**
- * Sample price candles for the chart. Every value is a percent from the
- * starting price, so one path fits the S&P 500, SPY and QQQ. The path is made
- * up and seeded: the same market and kind of day always draw the same week.
- * Tested in candles.test.ts.
+ * The S&P 500 on the morning of December 23, 2026, one candle a minute from
+ * 9:30 to 10:08. Prices were read from a chart, so they are close, not exact.
+ * Everything else on the page is a percent from the last price, and so are the
+ * candles once they leave this file. Tested in candles.test.ts.
  */
-
-import type { ScenarioId, TickerId } from "./chain";
 
 export interface Candle {
   open: number;
@@ -14,96 +12,48 @@ export interface Candle {
   close: number;
 }
 
-/** 15-minute candles from 9:30 AM to 4:00 PM. */
-export const PER_DAY = 26;
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
-/** Four full days, then the first hour of Friday. */
-export const HISTORY = 4 * PER_DAY + 4;
-/** Empty room to the right of the last candle, to the end of Friday. */
-export const AHEAD = 5 * PER_DAY - HISTORY;
-/** A played move is drawn as this many candles. */
-export const PLAYED = 16;
+/** open, high, low, close */
+const MINUTES: [number, number, number, number][] = [
+  [7316.8, 7321.2, 7305, 7305.2], [7303.8, 7312.4, 7301.8, 7312.3], [7313.1, 7318.1, 7313, 7318], [7318, 7319.7, 7316, 7316.3],
+  [7316.6, 7319, 7316.4, 7317.1], [7316.8, 7319.8, 7316.7, 7319.7], [7319.8, 7320.4, 7317.6, 7318.6], [7318.7, 7318.9, 7313.6, 7313.8],
+  [7313.9, 7318.1, 7312.7, 7317.4], [7318.4, 7320.2, 7317.9, 7319.7], [7319.8, 7333.9, 7319.6, 7333.8], [7334, 7341.2, 7333.9, 7341.1],
+  [7340.9, 7341.7, 7337.7, 7338.5], [7338.4, 7341.6, 7336, 7341.4], [7341.3, 7347.8, 7341.2, 7346.9], [7346.3, 7346.4, 7337.5, 7337.6],
+  [7337.7, 7342.2, 7336.8, 7342.1], [7342.8, 7344.8, 7342.7, 7344.6], [7344.9, 7346.2, 7343.9, 7345.2], [7344.8, 7345.4, 7342.6, 7342.7],
+  [7343, 7343.8, 7341.9, 7342.6], [7343, 7343.3, 7340.6, 7340.8], [7340.4, 7340.6, 7336.9, 7339], [7339.3, 7340.3, 7336.7, 7336.8],
+  [7336.4, 7338, 7333.7, 7335], [7335.6, 7338.1, 7334.6, 7335.4], [7335.4, 7338.7, 7334.6, 7338.6], [7338.7, 7341, 7337.8, 7340.9],
+  [7340.9, 7341.2, 7338.8, 7340.4], [7340.7, 7344, 7340.6, 7343.2], [7343, 7344.3, 7341.8, 7343.4], [7343.8, 7346.8, 7343.4, 7346.5],
+  [7346.4, 7347.4, 7341.7, 7341.8], [7341.1, 7341.6, 7337.8, 7340.4], [7340.1, 7341, 7338, 7338.3], [7338.2, 7338.4, 7333.5, 7333.6],
+  [7333.5, 7337.3, 7333, 7337.1], [7337, 7338, 7332.8, 7334], [7334, 7334.3, 7333.6, 7334.2],
+];
 
-function random(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-const seedOf = (s: string) => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+export const HISTORY = MINUTES.length;
+/** Empty minutes kept free on the right, for moves and drawings. */
+export const AHEAD = 16;
+/** A dragged price is drawn as at most this many candles. */
+export const PLAYED = 10;
 
-/**
- * How much one candle moves, where the week began, and how strongly it is
- * pulled back. The seed picks a week that reads well. */
-const WEEK: Record<ScenarioId, { size: number; from: number; pull: number; seed: number }> = {
-  baseline: { size: 0.27, from: -1.7, pull: 0.02, seed: 184 },
-  pin: { size: 0.13, from: 0.5, pull: 0.12, seed: 3791 },
-  trend: { size: 0.36, from: 3.3, pull: 0.01, seed: 177 },
-  opex: { size: 0.21, from: -1.1, pull: 0.03, seed: 208 },
-};
+const LAST = MINUTES[HISTORY - 1][3];
+const pct = (price: number) => (price / LAST - 1) * 100;
+/** The morning in percent from the last price, so it ends at exactly 0. */
+export const MORNING: Candle[] = MINUTES.map(([open, high, low, close]) => ({ open: pct(open), high: pct(high), low: pct(low), close: pct(close) }));
 
-function walk(seed: string, scenario: ScenarioId): number[] {
-  const { size, pull } = WEEK[scenario];
-  const rand = random(seedOf(seed));
-  const steps = [0];
-  for (let i = 1; i <= HISTORY; i++) {
-    const push = (rand() + rand() + rand() - 1.5) * size * 1.6;
-    steps.push(steps[i - 1] * (1 - pull) + push);
-  }
-  return steps;
-}
-
-/** The week so far. It ends exactly at the starting price and stalls below the Slow-Down level. */
-export function weekSoFar(id: TickerId, scenario: ScenarioId, slowPct: number | null): Candle[] {
-  const { size, from, seed } = WEEK[scenario];
-  const shared = walk(`week:${scenario}:${seed}`, scenario);
-  const own = walk(`${id}:${scenario}`, scenario);
-  // SPY follows the S&P 500 almost exactly. QQQ goes its own way a little.
-  const mix = id === "QQQ" ? 0.45 : id === "SPY" ? 0.03 : 0;
-  const raw = shared.map((v, i) => v * (1 - mix / 2) + own[i] * mix);
-  const cap = slowPct !== null && slowPct > 0.3 ? slowPct : Infinity;
-  const path = raw.map((v, i) => {
-    const t = i / HISTORY;
-    const p = v - raw[HISTORY] * t + from * (1 - t) ** 1.4;
-    return p > cap - 0.12 ? cap - 0.12 - (p - cap + 0.12) * 0.5 : p;
-  });
-  path[HISTORY] = 0;
-  const rand = random(seedOf(`wick:${id}:${scenario}`));
-  return path.slice(1).map((close, i) => {
-    const open = path[i];
-    return {
-      open,
-      close,
-      high: Math.min(Math.max(open, close) + rand() * size * 0.7, Math.max(cap + 0.08, open, close)),
-      low: Math.min(open, close) - rand() * size * 0.7,
-    };
+/** A dragged price gets there in ordinary-sized candles, not one giant one. */
+export function movedCandles(to: number): Candle[] {
+  const count = to === 0 ? 0 : Math.min(PLAYED, Math.ceil(Math.abs(to) / 0.05));
+  return Array.from({ length: count }, (_, i) => {
+    const wobble = (k: number) => (k === 0 || k === count ? 0 : ((k * 7919) % 13) / 13 - 0.5) * 0.03;
+    const [open, close] = [(to * i) / count + wobble(i), (to * (i + 1)) / count + wobble(i + 1)];
+    const wick = 0.008 + ((i * 7919) % 7) / 350;
+    return { open, close, high: Math.max(open, close) + wick, low: Math.min(open, close) - wick };
   });
 }
 
-/** Candles for a move being played or dragged, grouped from every step it took. */
-export function movedCandles(steps: number[], perCandle: number): Candle[] {
-  const out: Candle[] = [];
-  for (let i = 0; i < steps.length; i += perCandle) {
-    const part = steps.slice(i, i + perCandle);
-    const open = i === 0 ? 0 : steps[i - 1];
-    const close = part[part.length - 1];
-    const wick = part.length > 1 ? 0.05 + ((i * 7919) % 13) / 90 : 0;
-    out.push({ open, close, high: Math.max(open, ...part) + wick, low: Math.min(open, ...part) - wick });
-  }
-  return out;
-}
-
-/** "Thu 11:15 AM", or "" past the end of the week. */
+/** "9:45 AM" for a candle, counting on past the last one. */
 export function candleTime(i: number): string {
-  const day = DAYS[Math.floor(i / PER_DAY)];
-  if (i < 0 || !day) return "";
-  const minutes = 570 + (i % PER_DAY) * 15;
+  const minutes = 570 + i;
   const h = Math.floor(minutes / 60);
-  return `${day} ${h > 12 ? h - 12 : h}:${String(minutes % 60).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+  return `${h > 12 ? h - 12 : h}:${String(minutes % 60).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
 }
 
-/** Where each day begins, for the time axis. */
-export const dayMarks = DAYS.map((label, d) => ({ label, at: d * PER_DAY }));
+/** A mark every ten minutes, for the time axis. */
+export const timeMarks = Array.from({ length: 6 }, (_, i) => ({ label: candleTime(i * 10).slice(0, -3), at: i * 10 }));

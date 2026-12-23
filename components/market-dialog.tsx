@@ -44,7 +44,7 @@ export function MarketDialog({ view, open, onClose, shown, onPick, onHover }: {
           </header>
           <div className="gb-close-grid">
             <div className="gb-stack">
-              <p className="gb-line-read"><b data-zone={reading.zone}>{reading.name}:</b> {reading.text}</p>
+              <p className="gb-line-read"><b data-lean={reading.lean}>{reading.name}:</b> {reading.text}</p>
               <HeatPanel view={view} rows={rows} step={0} pick={shown} twin={null} onPick={onPick} onHover={onHover} large />
             </div>
             <div className="gb-stack">
