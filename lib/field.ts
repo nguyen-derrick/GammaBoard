@@ -1,18 +1,34 @@
 /**
- * The shared field on the home page: three markets on one scale, measured in
- * percent from where the day started. Tested in field.test.ts.
+ * The scale the price chart and the three boards share: percent from where the
+ * day started. Tested in field.test.ts.
  */
 
+import type { Candle } from "./candles";
+import type { Range } from "./drawing";
 import { BUCKETS, type Column, type HeatRow, type MarketView } from "./heatmap";
 import { formatPct, pctFrom, zoneOf } from "./levels";
 
-/** The field reaches this many percent above and below the starting price. */
-export const REACH = 6.2;
+/** The furthest the chart and boards can be moved, in percent from the starting price. */
+export const REACH = 9;
 /** Levels this close together, in percent points, count as agreeing. */
 export const AGREE_WITHIN = 0.6;
 
 /** Distance from the top, 0 to 1, for a percent from the starting price. */
-export const place = (pct: number) => (REACH - pct) / (2 * REACH);
+export const place = (pct: number, y: Range) => (y.hi - pct) / (y.hi - y.lo);
+
+/** The opening view: every marked level the markets have nearby, with some room. */
+export function frame(views: MarketView[], candles: Candle[]): Range {
+  const marks = views.flatMap((v) =>
+    [v.profile.callWall, v.profile.putWall, v.profile.flip].flatMap((l) => {
+      const pct = l === null ? Infinity : pctFrom(v.base, l);
+      return Math.abs(pct) <= 5.2 ? [pct] : [];
+    })
+  );
+  return {
+    lo: Math.min(-2.2, ...marks, ...candles.map((c) => c.low)) - 0.6,
+    hi: Math.max(2.2, ...marks, ...candles.map((c) => c.high)) + 0.6,
+  };
+}
 
 export interface Band {
   row: HeatRow;
@@ -22,15 +38,15 @@ export interface Band {
 }
 
 /** Every strike in reach, highest first, each filling the space to its neighbours. */
-export function bands(view: MarketView): Band[] {
+export function bands(view: MarketView, y: Range): Band[] {
   const { heat, base } = view;
   const out: Band[] = [];
   for (let i = heat.length - 1; i >= 0; i--) {
     const here = heat[i].strike;
     const up = heat[i + 1]?.strike ?? here + (here - (heat[i - 1]?.strike ?? here));
     const down = heat[i - 1]?.strike ?? here - (up - here);
-    const top = Math.max(0, place(pctFrom(base, (here + up) / 2)));
-    const bottom = Math.min(1, place(pctFrom(base, (here + down) / 2)));
+    const top = Math.max(0, place(pctFrom(base, (here + up) / 2), y));
+    const bottom = Math.min(1, place(pctFrom(base, (here + down) / 2), y));
     if (bottom - top > 1e-6) out.push({ row: heat[i], top, height: bottom - top });
   }
   return out;

@@ -5,7 +5,7 @@
  */
 
 import { EXPIRY_META, type ExpiryFilter } from "./chain";
-import { buildProfile, rowGex, type ChainRow, type ExpiryBucket, type GexProfile } from "./gex";
+import { buildProfile, gexByStrike, rowGex, type ChainRow, type ExpiryBucket, type GexProfile, type StrikeGex } from "./gex";
 import { formatLevel, pctFrom } from "./levels";
 
 export const BUCKETS = Object.keys(EXPIRY_META) as ExpiryBucket[];
@@ -91,11 +91,15 @@ const FAINT = 0.02;
  * are worked out again at each new price.
  */
 export function startLevels(rows: ChainRow[], base: number): Pick<GexProfile, "callWall" | "putWall"> {
-  const { strikes, callWall, putWall } = buildProfile(rows, base);
-  const size = (strike: number | null) => Math.abs(strikes.find((s) => s.strike === strike)?.gex ?? 0);
-  const max = Math.max(size(callWall), size(putWall));
-  const keep = (strike: number | null) => (size(strike) >= max * FAINT ? strike : null);
-  return { callWall: keep(callWall), putWall: keep(putWall) };
+  let slow: StrikeGex | null = null;
+  let speed: StrikeGex | null = null;
+  for (const s of gexByStrike(rows, base)) {
+    if (s.gex > (slow?.gex ?? 0)) slow = s;
+    if (s.gex < (speed?.gex ?? 0)) speed = s;
+  }
+  const max = Math.max(slow?.gex ?? 0, -(speed?.gex ?? 0));
+  const keep = (s: StrikeGex | null) => (s && Math.abs(s.gex) >= max * FAINT ? s.strike : null);
+  return { callWall: keep(slow), putWall: keep(speed) };
 }
 
 /** The strike with the biggest total pull, in either direction. */

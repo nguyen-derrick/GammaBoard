@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { UploadSimple } from "@phosphor-icons/react";
 import { useChain } from "./chain-provider";
 import { Field } from "./field";
@@ -10,19 +10,25 @@ import { Ladder } from "./ladder";
 import { LevelList } from "./level-list";
 import { MarketDialog } from "./market-dialog";
 import { BackToSample, DayPicker, TimeLeftPicker } from "./pickers";
+import { PriceChart } from "./price-chart";
 import { PlayButton, PriceMover } from "./price-mover";
 import { PullTable } from "./pull-table";
 import { Readout, twins } from "./readout";
 import { SourceNote } from "./source-note";
 import type { TickerId } from "@/lib/chain";
-import { agreementText, sharedLevels, verdict } from "@/lib/field";
+import { weekSoFar } from "@/lib/candles";
+import { readDrawings, type Drawing, type Range } from "@/lib/drawing";
+import { agreementText, frame, sharedLevels, verdict } from "@/lib/field";
 import { strongest, type MarketView } from "@/lib/heatmap";
+import { pctFrom } from "@/lib/levels";
+
+const DRAWINGS = "gammaboard-drawings";
 
 const startOn = (m: MarketView): Pick => ({ market: m.id, strike: strongest(m)?.strike ?? 0, column: "total" });
 
-/** The answer as the headline, then three markets on one shared field. */
+/** The answer as the headline, then the price chart with the three gamma boards beside it. */
 export function Board() {
-  const { markets, current, imported, setTicker, intro } = useChain();
+  const { markets, current, imported, setTicker, intro, scenario, move } = useChain();
   const [picked, setPicked] = useState<Pick | null>(null);
   const [hovered, setHovered] = useState<Pick | null>(null);
   const [open, setOpen] = useState(false);
@@ -39,6 +45,29 @@ export function Board() {
   const { title, mood } = verdict(markets);
   const agree = only ? "" : agreementText(sharedLevels(markets));
 
+  const active = known(hovered) !== null || known(picked) !== null;
+
+  // The chart and the boards share one scale, so moving the chart moves them all.
+  const slow = current.profile.callWall;
+  const week = useMemo(
+    () => (imported ? [] : weekSoFar(current.id as TickerId, scenario, slow === null ? null : pctFrom(current.base, slow))),
+    [imported, current.id, current.base, scenario, slow]
+  );
+  const [held, setHeld] = useState<Range | null>(null);
+  useEffect(() => setHeld(null), [scenario, imported]);
+  const wide = held ?? frame(markets, week);
+  // Follow the price when a move takes it out of view.
+  const y = { lo: Math.min(wide.lo, move - 0.7), hi: Math.max(wide.hi, move + 0.7) };
+
+  const [drawings, setDrawings] = useState<Drawing[]>([]);
+  useEffect(() => {
+    try { setDrawings(readDrawings(localStorage.getItem(DRAWINGS))); } catch { /* storage is off, so drawings last for this visit */ }
+  }, []);
+  const keepDrawings = (list: Drawing[]) => {
+    setDrawings(list);
+    try { localStorage.setItem(DRAWINGS, JSON.stringify(list)); } catch { /* as above */ }
+  };
+
   const openMarket = (id: string) => {
     setHovered(null);
     setTicker(id as TickerId);
@@ -50,7 +79,7 @@ export function Board() {
       <div className="gb-hero">
         <div>
           <h1>{title.split(" ").slice(0, -1).join(" ")} <span data-word={title.split(" ").pop()}>{title.split(" ").pop()}</span></h1>
-          <p>{only ? "GammaBoard reads your option data" : "GammaBoard lines up the S&P 500, SPY and QQQ"} to show where price moves may slow down or speed up. <SourceNote /></p>
+          <p>{only ? "GammaBoard reads your option data" : "GammaBoard pairs a price chart with three gamma heatmaps"} to find where moves may slow down or speed up. <SourceNote /></p>
         </div>
         {!only && <PlayButton />}
         <Spoken text={`${title}. ${agree}`} />
@@ -74,14 +103,24 @@ export function Board() {
           <div className="gb-agree">
             <p>{agree}</p>
             <ul className="gb-legend-row">
-              <li><Ramp sign="pos" /> <span>Slows Moves</span></li>
-              <li><Ramp sign="neg" /> <span>Speeds Up Moves</span></li>
+              <li><Ramp sign="pos" /> <span>Slows<em> Moves</em></span></li>
+              <li><Ramp sign="neg" /> <span>Speeds Up<em> Moves</em></span></li>
             </ul>
           </div>
-          <Field
-            markets={markets} pick={shown} active={known(hovered) !== null || known(picked) !== null} twins={twins(markets, shown, 0)}
-            onPick={setPicked} onHover={setHovered} onOpen={openMarket}
-          />
+          <div className="gb-desk">
+            <PriceChart
+              view={current} week={week} y={y} setY={setHeld} drawings={drawings} setDrawings={keepDrawings}
+              lit={active ? (shown.market === current.id ? shown.strike : twins(markets, shown, 0)[current.id]) : null}
+              onHover={(strike) => setHovered(strike === null ? null : { market: current.id, strike, column: "total" })}
+              onPick={(strike) => setPicked({ market: current.id, strike, column: "total" })}
+            />
+            <Field
+              markets={markets} pick={shown} active={active} twins={twins(markets, shown, 0)}
+              onPick={setPicked} onHover={setHovered} onOpen={openMarket}
+              y={y} onChart={current.id} onSwap={(id) => setTicker(id as TickerId)}
+              drawn={drawings.flatMap((d) => (d.tool === "level" ? [d.points[0].y] : []))}
+            />
+          </div>
           <Readout markets={markets} pick={shown} />
         </div>
       )}

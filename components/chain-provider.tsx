@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { generateChain, SCENARIOS, TICKERS, type ExpiryFilter, type ScenarioId, type TickerId } from "@/lib/chain";
+import { movedCandles, PLAYED, type Candle } from "@/lib/candles";
 import { middleStrike } from "@/lib/csv";
 import type { ChainRow } from "@/lib/gex";
 import { buildView, playTarget, type MarketView } from "@/lib/heatmap";
@@ -21,6 +22,8 @@ interface ChainState {
   /** percent every price has moved from where the day started */
   move: number;
   playing: boolean;
+  /** candles drawn by the move so far */
+  moved: Candle[];
   /** where the play button will take the prices */
   target: number;
   /** rows imported from CSV, replaces the sample markets when set */
@@ -45,13 +48,19 @@ const Ctx = createContext<ChainState | null>(null);
 
 const FRAME_MS = 50;
 const FRAMES = 80;
-/** the first-visit drop: fall, hold at the bottom, recover */
-const INTRO = { fall: 36, hold: 16, rise: 26 };
-const introShare = (frame: number) => {
-  const { fall, hold, rise } = INTRO;
-  const ease = (t: number) => (1 - Math.cos(Math.PI * Math.min(1, t))) / 2;
-  return frame <= fall + hold ? ease(frame / fall) : 1 - ease((frame - fall - hold) / rise);
-};
+const ease = (t: number) => (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, t)))) / 2;
+/** Down to the target with small pauses on the way, like a real move. */
+const playPath = (target: number) =>
+  Array.from({ length: FRAMES }, (_, i) => {
+    const t = (i + 1) / FRAMES;
+    return target * (t + 0.035 * Math.sin(t * 25) * Math.sin(Math.PI * t));
+  });
+/** The first visit: fall, hold at the bottom, recover. */
+const introPath = (target: number) =>
+  Array.from({ length: FRAMES }, (_, i) => {
+    const n = i + 1;
+    return n === FRAMES ? 0 : target * (n <= 54 ? ease(n / 38) : 1 - ease((n - 54) / 26));
+  });
 const TICKER_IDS = Object.keys(TICKERS) as TickerId[];
 
 export function ChainProvider({ children }: { children: ReactNode }) {
@@ -59,6 +68,7 @@ export function ChainProvider({ children }: { children: ReactNode }) {
   const [scenario, setScenarioRaw] = useState<ScenarioId>("baseline");
   const [expiryFilter, setExpiryFilterRaw] = useState<ExpiryFilter>("all");
   const [move, setMoveRaw] = useState(0);
+  const [steps, setSteps] = useState<number[]>([]);
   const [playing, setPlaying] = useState(false);
   const [imported, setImportedRaw] = useState<ImportedChain | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -72,7 +82,9 @@ export function ChainProvider({ children }: { children: ReactNode }) {
 
   const setMove = (pct: number) => {
     stop();
-    setMoveRaw(Math.round(pct * 10) / 10);
+    const next = Math.round(pct * 10) / 10;
+    setMoveRaw(next);
+    setSteps(next === 0 ? [] : [next]);
   };
   const setScenario = (s: ScenarioId) => {
     setMove(0);
@@ -105,19 +117,27 @@ export function ChainProvider({ children }: { children: ReactNode }) {
   const markets = useMemo(() => sources.map((s) => buildView(s, move, expiryFilter)), [sources, move, expiryFilter]);
   const target = playTarget(markets);
 
-  const play = () => {
+  /** Plays a path of percents, one step per frame. */
+  const run = (path: number[]) => {
     stop();
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setMoveRaw(target);
-      return;
-    }
     let frame = 0;
     setPlaying(true);
     timer.current = setInterval(() => {
       frame += 1;
-      setMoveRaw(Math.round(target * (frame / FRAMES) * 10) / 10);
-      if (frame >= FRAMES) stop();
+      setMoveRaw(Math.round(path[frame - 1] * 10) / 10);
+      // A move that comes back to the start leaves a clean chart behind.
+      const done = frame >= path.length;
+      setSteps(done && path[frame - 1] === 0 ? [] : path.slice(0, frame));
+      if (done) stop();
     }, FRAME_MS);
+  };
+
+  const play = () => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setMove(target);
+      return;
+    }
+    run(playPath(target));
   };
 
   const intro = () => {
@@ -125,17 +145,11 @@ export function ChainProvider({ children }: { children: ReactNode }) {
     if (seen || move !== 0 || imported || matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
     const wait = setTimeout(() => {
       sessionStorage.setItem("gammaboard-intro", "1");
-      stop();
-      setPlaying(true);
-      let frame = 0;
-      timer.current = setInterval(() => {
-        frame += 1;
-        setMoveRaw(Math.round(target * introShare(frame) * 10) / 10);
-        if (frame >= INTRO.fall + INTRO.hold + INTRO.rise) stop();
-      }, FRAME_MS);
+      run(introPath(target));
     }, 1100);
     return () => clearTimeout(wait);
   };
+  const moved = useMemo(() => movedCandles(steps, FRAMES / PLAYED), [steps]);
 
   const value: ChainState = {
     ticker,
@@ -143,6 +157,7 @@ export function ChainProvider({ children }: { children: ReactNode }) {
     expiryFilter,
     move,
     playing,
+    moved,
     target,
     imported,
     setTicker,

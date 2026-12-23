@@ -1,1 +1,1 @@
-GammaBoard: the S&P 500, SPY and QQQ on one shared heatmap, with one price line across all three and a band joining the level where they agree.
+GammaBoard: a price chart with drawing tools beside three gamma heatmaps for the S&P 500, SPY and QQQ, with one price line across all of them.

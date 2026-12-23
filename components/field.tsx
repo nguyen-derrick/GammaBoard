@@ -4,18 +4,16 @@ import { Fragment, useRef, type CSSProperties, type KeyboardEvent, type PointerE
 import { ArrowsOutSimple, DotsSixVertical } from "@phosphor-icons/react";
 import { useChain } from "./chain-provider";
 import type { Pick } from "./heat-panel";
-import { bands, heatStep, peak, place, REACH, sharedLevels, type LevelKind, type SharedLevel } from "@/lib/field";
+import type { Range } from "@/lib/drawing";
+import { bands, heatStep, peak, place, sharedLevels } from "@/lib/field";
 import { BUCKETS, COLUMN_LABEL, explainCell, formatCell, heatUnit, MOVE_LIMIT, type MarketView } from "@/lib/heatmap";
-import { calmIsAbove, direction, formatLevel, formatPct, pctFrom, spread, zoneOf } from "@/lib/levels";
+import { calmIsAbove, formatLevel, formatPct, pctFrom, zoneOf } from "@/lib/levels";
 
 /** Height on wide screens. Phones use a shorter field through --h. */
 const HEIGHT = 432;
 /** Text has to clear its neighbours at the phone height too. */
-const TIGHT = 368;
+const TIGHT = 300;
 const SHORT = { "0dte": "D", weekly: "W", monthly: "M", quarterly: "Q" } as const;
-const NAME: Record<LevelKind, string> = { slow: "Slow-Down", tip: "Tipping Point", speed: "Speed-Up" };
-/** 4.4, 10, 129 */
-const short = (n: number) => (n < 9.95 ? n.toFixed(1) : n.toFixed(0));
 const at = (share: number) => `calc(var(--h) * ${share.toFixed(5)})`;
 const px = (share: number) => share * HEIGHT;
 
@@ -29,20 +27,28 @@ interface Props {
   onPick: (p: Pick) => void;
   onHover: (p: Pick | null) => void;
   onOpen: (id: string) => void;
+  /** the part of the percent scale in view, shared with the chart */
+  y: Range;
+  /** the market on the chart, and how to change it */
+  onChart: string;
+  onSwap: (id: string) => void;
+  /** levels drawn on the chart, in percent */
+  drawn: number[];
 }
 
 /**
- * Three heatmaps on one scale. Because every market is measured in percent,
- * one price line crosses all three, and levels that agree join into one band.
+ * Three heatmaps on the chart's own scale. Because every market is measured in
+ * percent, one price line crosses all three, and levels that agree join up.
  */
-export function Field({ markets, pick, active, twins, onPick, onHover, onOpen }: Props) {
+export function Field({ markets, pick, active, twins, onPick, onHover, onOpen, y, onChart, onSwap, drawn }: Props) {
   const { move, setMove, expiryFilter } = useChain();
   const shared = sharedLevels(markets);
   const drag = useRef<{ y: number; move: number; height: number } | null>(null);
+  const priceTop = place(move, y);
   const lit = (m: MarketView) => (m.id === pick.market ? pick.strike : twins[m.id] ?? null);
 
   const panels = markets.map((m) => {
-    const list = bands(m);
+    const list = bands(m, y);
     return { m, list, find: (strike: number | null) => list.find((b) => b.row.strike === strike) };
   });
 
@@ -54,7 +60,7 @@ export function Field({ markets, pick, active, twins, onPick, onHover, onOpen }:
     },
     onPointerMove: (e: PointerEvent<HTMLElement>) => {
       if (!drag.current) return;
-      const pct = drag.current.move - ((e.clientY - drag.current.y) / drag.current.height) * 2 * REACH;
+      const pct = drag.current.move - ((e.clientY - drag.current.y) / drag.current.height) * (y.hi - y.lo);
       setMove(Math.max(-MOVE_LIMIT, Math.min(MOVE_LIMIT, pct)));
     },
     onPointerUp: () => { drag.current = null; },
@@ -68,43 +74,36 @@ export function Field({ markets, pick, active, twins, onPick, onHover, onOpen }:
     setMove(Math.max(-MOVE_LIMIT, Math.min(MOVE_LIMIT, next)));
   };
 
+  const charted = Math.max(0, markets.findIndex((m) => m.id === onChart));
+
   /** Where a shared level sits between two markets: solid when they agree. */
   const bridge = (left: number | null, right: number) => (
     <svg className="gf-bridge" viewBox={`0 0 100 ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true">
       {(["speed", "slow"] as const).map((kind) => {
         const level = shared[kind];
         const b = panels[right].find(level.levels[right]);
-        const a = left === null ? b : panels[left].find(level.levels[left]);
-        if (!a || !b || (left !== null && !level.agree)) return null;
+        const from = left ?? charted;
+        const a = panels[from].find(level.levels[from]);
+        if (!a || !b || (from !== right && !level.agree)) return null;
         const [a1, a2, b1, b2] = [px(a.top), px(a.top + a.height), px(b.top), px(b.top + b.height)];
         return (
-          <path key={kind} data-kind={kind} data-agree={level.agree || undefined}
+          <path key={kind} data-kind={kind} data-agree=""
             d={`M0 ${a1}C50 ${a1} 50 ${b1} 100 ${b1}V${b2}C50 ${b2} 50 ${a2} 0 ${a2}Z`} />
         );
       })}
-      {active && left !== null && (() => {
-        const a = panels[left].find(lit(markets[left]));
-        const b = panels[right].find(lit(markets[right]));
-        if (!a || !b) return null;
-        const [y1, y2] = [px(a.top + a.height / 2), px(b.top + b.height / 2)];
-        return <path className="gf-link" d={`M0 ${y1}C50 ${y1} 50 ${y2} 100 ${y2}`} />;
-      })()}
     </svg>
   );
 
   return (
-    <>
-    <Key shared={shared} />
     <div className="gf" onPointerLeave={() => onHover(null)}>
-      <Labels shared={shared} markets={markets} move={move} />
       {panels.map(({ m, list }, i) => (
         <Fragment key={m.id}>
           {bridge(i === 0 ? null : i - 1, i)}
-          <Panel view={m} list={list} filter={expiryFilter} agree={{ slow: shared.slow.agree, speed: shared.speed.agree }} lit={active ? lit(m) : null} pick={pick} onPick={onPick} onHover={onHover} onOpen={() => onOpen(m.id)} />
+          <Panel view={m} list={list} filter={expiryFilter} agree={{ slow: shared.slow.agree, speed: shared.speed.agree }} y={y} drawn={drawn} charted={m.id === onChart} onSwap={() => onSwap(m.id)} lit={active ? lit(m) : null} pick={pick} onPick={onPick} onHover={onHover} onOpen={() => onOpen(m.id)} />
         </Fragment>
       ))}
       <div className="gf-end" aria-hidden="true" />
-      <div className="gf-price" style={{ top: at(place(move)) }}>
+      <div className="gf-price" style={{ top: at(priceTop) }} hidden={priceTop < 0 || priceTop > 1}>
         <span className="gf-grab" {...hold} />
         <button
           type="button" role="slider" className="gf-knob" {...hold} onKeyDown={onLineKey}
@@ -115,58 +114,18 @@ export function Field({ markets, pick, active, twins, onPick, onHover, onOpen }:
         </button>
       </div>
     </div>
-    </>
   );
 }
-
-/** The same three names above the field, where there is no room beside it. */
-function Key({ shared }: { shared: Record<LevelKind, SharedLevel> }) {
-  return (
-    <ul className="gf-key">
-      {(["slow", "tip", "speed"] as const).map((kind) => {
-        const { pct } = shared[kind];
-        return (
-          <li key={kind} data-kind={kind}>
-            <b>{NAME[kind]}</b>
-            <span className="num">{pct === null ? "None Near" : <>{arrow(pct)} {formatPct(pct)}</>}</span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-/** What each line means, beside the field on wide screens. */
-function Labels({ shared, markets, move }: { shared: Record<LevelKind, SharedLevel>; markets: MarketView[]; move: number }) {
-  const first = markets[0];
-  const items = (["slow", "tip", "speed"] as const).flatMap((kind) => {
-    const level = shared[kind].levels[0];
-    if (level === null || Math.abs(pctFrom(first.base, level)) > REACH) return [];
-    return [{ kind, y: px(place(pctFrom(first.base, level))), pct: shared[kind].pct }];
-  });
-  const rows = [...items, { kind: "price" as const, y: px(place(move)), pct: move }];
-  const ys = spread(rows.map((r) => r.y), 46, 22, HEIGHT - 22);
-  return (
-    <div className="gf-labels">
-      {rows.map((r, i) => (
-        <div key={r.kind} data-kind={r.kind} style={{ top: ys[i] }}>
-          <b>{r.kind === "price" ? "Price Now" : NAME[r.kind]}</b>
-          <span className="num">
-            {r.kind === "price" ? (move === 0 ? "Drag to Move" : `${formatPct(move)} Today`) : <>{arrow(r.pct ?? 0)} About {formatPct(r.pct ?? 0)}</>}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-const arrow = (pct: number) => ({ up: "▲", down: "▼", level: "" })[direction(pct)];
 
 interface PanelProps {
   view: MarketView;
   list: ReturnType<typeof bands>;
   filter: string;
   agree: { slow: boolean; speed: boolean };
+  y: Range;
+  drawn: number[];
+  charted: boolean;
+  onSwap: () => void;
   lit: number | null;
   pick: Pick;
   onPick: (p: Pick) => void;
@@ -174,17 +133,17 @@ interface PanelProps {
   onOpen: () => void;
 }
 
-function Panel({ view, list, filter, agree, lit, pick, onPick, onHover, onOpen }: PanelProps) {
+function Panel({ view, list, filter, agree, y: scale, drawn, charted, onSwap, lit, pick, onPick, onHover, onOpen }: PanelProps) {
   const { profile, spot, base, name } = view;
   const { flip, callWall, putWall } = profile;
   const counted = BUCKETS.filter((c) => filter === "all" || filter === c);
   const max = peak(view, counted);
   const calmAbove = calmIsAbove(profile);
   const zone = zoneOf(profile);
-  const priceAt = place(pctFrom(base, spot));
-  const tipAt = flip === null ? null : place(pctFrom(base, flip));
+  const priceAt = place(pctFrom(base, spot), scale);
+  const tipAt = flip === null ? null : place(pctFrom(base, flip), scale);
   const tipShown = tipAt !== null && tipAt > 0.02 && tipAt < 0.98;
-  const every = view.base >= 1000 ? 100 : 10;
+  const every = (view.base >= 1000 ? 100 : 10) / (scale.hi - scale.lo < 4.5 ? 2 : 1);
   const unit = heatUnit(max);
 
   // The tipping chip steps aside when the price or a marked level is in its way.
@@ -229,6 +188,9 @@ function Panel({ view, list, filter, agree, lit, pick, onPick, onHover, onOpen }
     const nearTag = !tag && list.some((b) => (b.row.strike === callWall || b.row.strike === putWall) && Math.abs(b.top + b.height / 2 - mid) * TIGHT < 20);
     if ((tag || (row.strike % every === 0 && !nearTag)) && clear(priceAt) && (tag || clear(tipShown ? tipAt + nudge / TIGHT : null)) && mid * TIGHT > 9 && mid * TIGHT < TIGHT - 9) {
       labels.push(<span key={row.strike} className="gf-strike num" data-tag={tag} data-agree={tag && agree[tag] ? true : undefined} style={{ top: at(mid), "--band": at(height) } as CSSProperties}>{formatLevel(row.strike)}</span>);
+    } else if (tag && agree[tag]) {
+      // The band carries on behind the price, even when its number has to give way.
+      labels.push(<span key={row.strike} className="gf-strike" data-tag={tag} data-agree style={{ top: at(mid), "--band": at(height) } as CSSProperties} />);
     }
     return (
       <div key={row.strike} role="row" className="gf-row" data-tag={tag} data-lit={lit === row.strike || undefined} style={{ top: at(y), height: at(height) }}>
@@ -252,25 +214,12 @@ function Panel({ view, list, filter, agree, lit, pick, onPick, onHover, onOpen }
       </div>
     );
   });
-  /** How strong each marked level is right now, at the right edge of its row. */
-  const pills = ([["slow", callWall], ["speed", putWall]] as const).flatMap(([kind, strike]) => {
-    const b = list.find((x) => x.row.strike === strike);
-    const gex = b?.row.total.gex ?? 0;
-    if (!b || gex === 0 || gex > 0 !== (kind === "slow")) return [];
-    const mid = (b.top + b.height / 2) * HEIGHT;
-    const line = priceAt * HEIGHT;
-    // Sit just off the price line instead of under it.
-    const y = Math.abs(mid - line) < 15 ? line + (mid > line ? 15 : -15) : mid;
-    const { size, word } = heatUnit(Math.abs(gex));
-    return [<span key={kind} className="gf-pill num" data-sign={gex < 0 ? "neg" : "pos"} style={{ top: at(y / HEIGHT) }} aria-hidden="true">${short(Math.abs(gex) / size)}{word[0].toUpperCase()}</span>];
-  });
-
   return (
     <section className="gf-panel" aria-label={`${name} Heatmap`} style={{ "--n": counted.length } as CSSProperties}>
-      <button type="button" className="gf-name" onClick={onOpen} aria-label={`Open ${name} Up Close`}>
-        <span>{name}</span>
-        <ArrowsOutSimple size={15} weight="bold" aria-hidden />
-      </button>
+      <div className="gf-name">
+        <button type="button" aria-pressed={charted} onClick={onSwap} aria-label={`Put ${name} on the Chart`}>{name}</button>
+        <button type="button" onClick={onOpen} aria-label={`Open ${name} Up Close`}><ArrowsOutSimple size={15} weight="bold" aria-hidden /></button>
+      </div>
       <div className="gf-cols" aria-hidden="true">
         {counted.length === 1 ? <span>{COLUMN_LABEL[counted[0]]}</span> : counted.map((c) => <span key={c}><i>1</i>{SHORT[c]}</span>)}
       </div>
@@ -278,12 +227,15 @@ function Panel({ view, list, filter, agree, lit, pick, onPick, onHover, onOpen }
         <div className="gf-axis" aria-hidden="true">
           {labels}
           {tipShown && <span className="gf-strike gf-tipchip num" style={{ top: at(tipAt + nudge / TIGHT) }}>{formatLevel(flip as number)}</span>}
-          <span className="gf-strike gf-spot num" style={{ top: at(priceAt) }}>{formatLevel(spot)}</span>
+          {priceAt > 0 && priceAt < 1 && <span className="gf-strike gf-spot num" style={{ top: at(priceAt) }}>{formatLevel(spot)}</span>}
         </div>
         <div role="grid" aria-label={`${name}: pull at each price, by time left`} className="gf-map" onKeyDown={onKey}>
           {cells}
           {tipShown && <i className="gf-tip" style={{ top: at(tipAt) }} aria-hidden="true" />}
-          {pills}
+          {drawn.map((d, i) => {
+            const top = place(d, scale);
+            return top > 0 && top < 1 && <i key={i} className="gf-drawn" style={{ top: at(top) }} aria-hidden="true" />;
+          })}
         </div>
       </div>
     </section>

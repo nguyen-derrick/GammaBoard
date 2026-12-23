@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateChain, SCENARIOS, TICKERS, type ScenarioId, type TickerId } from "./chain";
-import { agreementText, bands, heatStep, peak, place, REACH, sharedLevels, verdict } from "./field";
+import { agreementText, bands, frame, heatStep, peak, place, sharedLevels, verdict } from "./field";
 import { buildView } from "./heatmap";
 
 const views = (scenario: ScenarioId, move = 0) =>
@@ -9,11 +9,13 @@ const views = (scenario: ScenarioId, move = 0) =>
     return buildView({ id, name: TICKERS[id].short, base: spot, rows, rowStep: 0 }, move, "all");
   });
 
+const wide = { lo: -6, hi: 6 };
+
 describe("bands", () => {
   it("fill the field from top to bottom without gaps or overlaps", () => {
     for (const scenario of Object.keys(SCENARIOS) as ScenarioId[]) {
       for (const view of views(scenario)) {
-        const list = bands(view);
+        const list = bands(view, wide);
         expect(list[0].top).toBeCloseTo(0);
         list.slice(1).forEach((b, i) => expect(b.top).toBeCloseTo(list[i].top + list[i].height));
         const last = list[list.length - 1];
@@ -22,12 +24,26 @@ describe("bands", () => {
     }
   });
   it("stay in place while the price moves", () => {
-    const at = (m: number) => bands(views("baseline", m)[0]).map((b) => [b.row.strike, b.top]);
+    const at = (m: number) => bands(views("baseline", m)[0], wide).map((b) => [b.row.strike, b.top]);
     expect(at(-4)).toEqual(at(0));
   });
-  it("puts the starting price in the middle", () => {
-    expect(place(0)).toBe(0.5);
-    expect(place(REACH)).toBe(0);
+  it("follow the part of the scale in view", () => {
+    expect(place(0, wide)).toBe(0.5);
+    expect(place(6, wide)).toBe(0);
+    expect(bands(views("baseline")[1], { lo: -1, hi: 1 }).length).toBeLessThan(6);
+  });
+  it("open on a view that holds every marked level nearby", () => {
+    for (const scenario of ["baseline", "trend"] as const) {
+      const list = views(scenario);
+      const y = frame(list, []);
+      for (const v of list) {
+        for (const level of [v.profile.callWall, v.profile.putWall, v.profile.flip]) {
+          const top = place(((level as number) / v.base - 1) * 100, y);
+          expect(top).toBeGreaterThan(0);
+          expect(top).toBeLessThan(1);
+        }
+      }
+    }
   });
 });
 
