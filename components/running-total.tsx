@@ -1,20 +1,26 @@
 "use client";
 
 import { useChain } from "./chain-provider";
-import { PickerBar } from "./pickers";
+import { BackToSample, DayPicker, MarketPicker, TimeLeftPicker } from "./pickers";
 import { PriceMover } from "./price-mover";
 import { RunningTotalChart } from "./running-total-chart";
 import { formatDollars } from "@/lib/gex";
 import { formatLevel } from "@/lib/levels";
 
 export function RunningTotal() {
-  const { profile } = useChain();
+  const { current, imported, scenarioBlurb } = useChain();
+  const { profile } = current;
   const { netGex, flip, cumCross } = profile;
   const calm = netGex >= 0;
 
   return (
     <section className="s-card gb-board" aria-label="Running Total">
-      <PickerBar />
+      <div className="gb-bar">
+        {!imported && <MarketPicker />}
+        <DayPicker />
+        <p className="gb-note">{scenarioBlurb}</p>
+        <BackToSample />
+      </div>
       <div className="p-4 min-[900px]:p-5">
         <h2 className="s-h2">
           The Total Ends at <span className={calm ? "text-pos" : "text-neg"}>{formatDollars(netGex)}</span>, on the {calm ? "Calm" : "Jumpy"} Side
@@ -38,7 +44,10 @@ export function RunningTotal() {
             : `The full method prices every contract again at each possible price, and puts the tipping point at ${formatLevel(flip)}. The Price Levels page uses the full method.`}
         </p>
       </div>
-      <PriceMover />
+      <div className="gb-move">
+        <PriceMover label="Move the Price" />
+        <TimeLeftPicker />
+      </div>
     </section>
   );
 }

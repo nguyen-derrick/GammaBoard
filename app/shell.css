@@ -23,7 +23,7 @@
 .s-by{font-size:13px;color:var(--s-dim)}
 .s-by:hover{color:var(--brand);text-decoration:underline}
 .s-nav{display:flex;gap:2px;padding:3px;border:1px solid var(--s-edge);border-radius:12px;background:var(--s-panel)}
-.s-nav a,.s-nav button{display:grid;place-items:center;min-height:36px;padding:0 13px;border-radius:9px;font-size:14px;font-weight:500;color:var(--s-dim);white-space:nowrap}
+.s-nav a,.s-nav button{display:grid;place-items:center;min-height:40px;padding:0 13px;border-radius:9px;font-size:14px;font-weight:500;color:var(--s-dim);white-space:nowrap}
 .s-nav a:hover,.s-nav button:hover{color:var(--s-ink)}
 .s-nav [aria-current="page"]{background:var(--brand-soft);color:var(--brand)}
 .s-theme{display:grid;place-items:center;width:42px;height:42px;border:1px solid var(--s-edge);border-radius:12px;background:var(--s-panel);color:var(--s-dim)}
@@ -51,12 +51,15 @@
 .s-steps b{color:var(--s-ink);font-weight:600}
 .s-tags{display:flex;flex-wrap:wrap;gap:7px;margin:0;padding:0;list-style:none}
 .s-tags li{padding:5px 11px;border:1px solid var(--s-edge);border-radius:9px;background:var(--s-panel);font-size:14px;color:var(--s-ink)}
+.s-groups{display:grid;gap:16px 32px}
+.s-group h3{margin:0 0 7px;font-size:14px;font-weight:600;color:var(--s-dim)}
+.s-group p{margin:-2px 0 8px;font-size:14px;line-height:1.5;color:var(--s-dim);text-wrap:pretty}
 .s-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;padding-block:22px 34px;font-size:14px;color:var(--s-dim)}
 .s-foot nav{display:flex;flex-wrap:wrap;gap:4px 18px}
 .s-foot a{color:var(--s-ink);text-decoration:underline;text-decoration-color:var(--s-edge-2);text-underline-offset:3px}
 .s-foot a:hover{color:var(--brand);text-decoration-color:currentColor}
 :where(.s-head,.s-intro,.s-about,.s-foot,.s-card) :focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:6px}
-@media(min-width:760px){.s-wrap{padding-inline:28px}.s-about{grid-template-columns:1.25fr 1fr}}
+@media(min-width:760px){.s-wrap{padding-inline:28px}.s-about .s-steps{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px 32px}.s-groups{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}}
 @media(max-width:640px){
   .s-nav{order:3;width:100%}.s-nav a,.s-nav button{flex:1;padding:0 6px}
   .s-intro{padding-block:22px 18px}.s-card{padding:16px;border-radius:14px}

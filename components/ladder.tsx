@@ -44,8 +44,8 @@ export function Ladder({ profile, baseSpot, market }: { profile: GexProfile; bas
 
   const walls = [callWall, putWall].filter((v): v is number => v !== null);
   const shown = flip !== null && Math.abs(flip / baseSpot - 1) < 0.09 ? [...walls, flip] : walls;
-  const lo = Math.min(baseSpot * 0.94, ...shown.map((v) => v - baseSpot * 0.01));
-  const hi = Math.max(baseSpot * 1.06, ...shown.map((v) => v + baseSpot * 0.01));
+  const lo = Math.min(baseSpot * 0.93, ...shown.map((v) => v - baseSpot * 0.01));
+  const hi = Math.max(baseSpot * 1.07, ...shown.map((v) => v + baseSpot * 0.01));
   const y = (price: number) => ((hi - price) / (hi - lo)) * H;
 
   const rows = strikes.filter((s) => s.strike > lo && s.strike < hi);

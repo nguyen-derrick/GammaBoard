@@ -15,11 +15,9 @@ import {
   formatPct,
   niceTicks,
   pctFrom,
-  playTarget,
   readPicture,
-  sliderRange,
+  shortDollars,
   spread,
-  zoneOf,
 } from "./levels";
 
 const open = (ticker: TickerId, scenario: ScenarioId, spot?: number) => {
@@ -110,34 +108,11 @@ describe("percent labels", () => {
   });
 });
 
-describe("sliderRange", () => {
-  it("keeps the original S&P 500 range", () => {
-    expect(sliderRange(6800, 5)).toEqual({ min: 6460, max: 7140, step: 5 });
-  });
-  it("always includes the starting price as a stop", () => {
-    for (const t of Object.keys(TICKERS) as TickerId[]) {
-      for (const s of Object.keys(SCENARIOS) as ScenarioId[]) {
-        const { spot, ticker } = generateChain(t, s);
-        const step = ticker.strikeStep / 5;
-        const r = sliderRange(spot, step);
-        expect((spot - r.min) % step).toBeCloseTo(0, 9);
-      }
-    }
-  });
-});
-
-describe("playTarget", () => {
-  it("takes the price across the tipping point and changes the zone", () => {
-    for (const s of ["baseline", "trend"] as ScenarioId[]) {
-      const chain = generateChain("SPX", s);
-      const start = buildProfile(chain.rows, chain.spot);
-      const end = playTarget(chain.spot, start.flip, sliderRange(chain.spot, 5));
-      expect(zoneOf(buildProfile(chain.rows, end))).not.toBe(zoneOf(start));
-    }
-  });
-  it("goes to the low end when there is nothing to cross", () => {
-    expect(playTarget(100, null, { min: 95, max: 105, step: 1 })).toBe(95);
-    expect(playTarget(100, 120, { min: 95, max: 105, step: 1 })).toBe(95);
+describe("shortDollars", () => {
+  it("drops zeros that add nothing", () => {
+    expect(shortDollars(4e9)).toBe("$4Bn");
+    expect(shortDollars(-2.5e9)).toBe("−$2.5Bn");
+    expect(shortDollars(5e8)).toBe("$500M");
   });
 });
 

@@ -1,10 +1,9 @@
 "use client";
 
 import { useState, type PointerEvent } from "react";
-import { shortDollars } from "./strength-chart";
 import { useWidth } from "./use-width";
 import { formatDollars, type GexProfile } from "@/lib/gex";
-import { formatLevel, niceTicks } from "@/lib/levels";
+import { formatLevel, niceTicks, shortDollars } from "@/lib/levels";
 
 const H = 320;
 const LEFT = 64;

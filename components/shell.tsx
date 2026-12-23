@@ -36,7 +36,10 @@ export function Intro({ title, children, actions }: { title: string; children: R
   );
 }
 
-export function AboutTool({ steps, tools }: { steps: [string, string][]; tools: string[] }) {
+/** One group of skills or tools: heading, list and an optional sentence. */
+export type SkillGroup = [title: string, items: string[], note?: string];
+
+export function AboutTool({ steps, skills }: { steps: [string, string][]; skills: SkillGroup[] }) {
   return (
     <section className="s-about" aria-label="About This Tool">
       <div>
@@ -46,8 +49,16 @@ export function AboutTool({ steps, tools }: { steps: [string, string][]; tools: 
         </ol>
       </div>
       <div>
-        <h2>Built With</h2>
-        <ul className="s-tags">{tools.map((tool) => <li key={tool}>{tool}</li>)}</ul>
+        <h2>Skills and Tools</h2>
+        <div className="s-groups">
+          {skills.map(([title, items, note]) => (
+            <div className="s-group" key={title}>
+              <h3>{title}</h3>
+              {note && <p>{note}</p>}
+              <ul className="s-tags">{items.map((item) => <li key={item}>{item}</li>)}</ul>
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );

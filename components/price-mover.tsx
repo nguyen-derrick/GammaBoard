@@ -1,85 +1,46 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useId } from "react";
 import { ArrowCounterClockwise, Play, Stop } from "@phosphor-icons/react";
 import { useChain } from "./chain-provider";
-import { TimeLeftPicker } from "./pickers";
-import { formatLevel, playTarget } from "@/lib/levels";
+import { MOVE_LIMIT, MOVE_STEP } from "@/lib/heatmap";
+import { formatPct } from "@/lib/levels";
 
-const FRAME_MS = 50;
-const FRAMES = 70;
-
-/** Drag the price, or press play to walk it across the tipping point. */
-export function PriceMover() {
-  const { ticker, scenario, expiryFilter, imported, spot, baseSpot, range, spotOverride, setSpotOverride, profile } = useChain();
-  const [playing, setPlaying] = useState(false);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const stop = () => {
-    if (timer.current) clearInterval(timer.current);
-    timer.current = null;
-    setPlaying(false);
-  };
-
-  // A new market, day or data set ends any walk in progress.
-  useEffect(() => stop, [ticker, scenario, expiryFilter, imported]);
-
-  const target = playTarget(baseSpot, profile.flip, range);
-
-  const play = () => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setSpotOverride(target);
-      return;
-    }
-    let frame = 0;
-    setPlaying(true);
-    timer.current = setInterval(() => {
-      frame += 1;
-      const steps = Math.round(((target - baseSpot) * (frame / FRAMES)) / range.step);
-      setSpotOverride(Number((baseSpot + steps * range.step).toFixed(6)));
-      if (frame >= FRAMES) stop();
-    }, FRAME_MS);
-  };
-
-  const moved = spotOverride !== null && spotOverride !== baseSpot;
-
+/** Drag the price, or press play to walk it across the tipping points. */
+export function PriceMover({ label }: { label?: string }) {
+  const { move, setMove, playing, play, stop, target, markets } = useChain();
+  const id = useId();
   return (
-    <div className="gb-move">
-      <div className="gb-slide">
-        <div>
-          <div className="gb-top">
-            <label htmlFor="price">Move the Price</label>
-            <output htmlFor="price" className="num">{formatLevel(spot)}</output>
-          </div>
-          <input
-            id="price"
-            type="range"
-            min={range.min}
-            max={range.max}
-            step={range.step}
-            value={spot}
-            aria-valuetext={formatLevel(spot)}
-            onChange={(e) => {
-              stop();
-              setSpotOverride(Number(e.target.value));
-            }}
-          />
+    <div className="gb-slide">
+      <div>
+        <div className="gb-top">
+          <label htmlFor={id}>{label ?? (markets.length > 1 ? "Move All Three Prices" : "Move the Price")}</label>
+          <output htmlFor={id} className="num">{formatPct(move)}</output>
         </div>
-        {playing ? (
-          <button type="button" className="s-btn s-btn-main" onClick={stop}>
-            <Stop size={17} weight="fill" aria-hidden /> Stop
-          </button>
-        ) : moved ? (
-          <button type="button" className="s-btn s-btn-main" onClick={() => setSpotOverride(null)}>
-            <ArrowCounterClockwise size={17} weight="bold" aria-hidden /> Back to {formatLevel(baseSpot)}
-          </button>
-        ) : (
-          <button type="button" className="s-btn s-btn-main" onClick={play}>
-            <Play size={17} weight="fill" aria-hidden /> {target < baseSpot ? "Play a Price Drop" : "Play a Price Rise"}
-          </button>
-        )}
+        <input
+          id={id}
+          type="range"
+          min={-MOVE_LIMIT}
+          max={MOVE_LIMIT}
+          step={MOVE_STEP}
+          value={move}
+          aria-valuetext={`${formatPct(move)} from the starting price`}
+          onChange={(e) => setMove(Number(e.target.value))}
+        />
       </div>
-      <TimeLeftPicker />
+      {playing ? (
+        <button type="button" className="s-btn s-btn-main" onClick={stop}>
+          <Stop size={17} weight="fill" aria-hidden /> Stop
+        </button>
+      ) : move !== 0 ? (
+        <button type="button" className="s-btn s-btn-main" onClick={() => setMove(0)}>
+          <ArrowCounterClockwise size={17} weight="bold" aria-hidden /> Back to Start
+        </button>
+      ) : (
+        <button type="button" className="s-btn s-btn-main" onClick={play}>
+          <Play size={17} weight="fill" aria-hidden /> {target < 0 ? "Play a Price Drop" : "Play a Price Rise"}
+        </button>
+      )}
     </div>
   );
 }

@@ -1,24 +1,10 @@
 "use client";
 
-import {
-  createContext,
-  useContext,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
-import {
-  filterByExpiry,
-  generateChain,
-  SCENARIOS,
-  TICKERS,
-  type ExpiryFilter,
-  type ScenarioId,
-  type TickerId,
-} from "@/lib/chain";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { generateChain, SCENARIOS, TICKERS, type ExpiryFilter, type ScenarioId, type TickerId } from "@/lib/chain";
 import { middleStrike } from "@/lib/csv";
-import { buildProfile, type ChainRow, type GexProfile } from "@/lib/gex";
-import { niceStep, sliderRange } from "@/lib/levels";
+import type { ChainRow } from "@/lib/gex";
+import { buildView, playTarget, type MarketView } from "@/lib/heatmap";
 
 export interface ImportedChain {
   label: string;
@@ -28,90 +14,125 @@ export interface ImportedChain {
 }
 
 interface ChainState {
+  /** the market opened up close, and the one on the Running Total page */
   ticker: TickerId;
   scenario: ScenarioId;
   expiryFilter: ExpiryFilter;
-  /** null = use the scenario's own spot */
-  spotOverride: number | null;
-  /** rows imported from CSV, replaces the sample chain when set */
+  /** percent every price has moved from where the day started */
+  move: number;
+  playing: boolean;
+  /** where the play button will take the prices */
+  target: number;
+  /** rows imported from CSV, replaces the sample markets when set */
   imported: ImportedChain | null;
 
   setTicker: (t: TickerId) => void;
   setScenario: (s: ScenarioId) => void;
   setExpiryFilter: (f: ExpiryFilter) => void;
-  setSpotOverride: (s: number | null) => void;
+  setMove: (pct: number) => void;
+  play: () => void;
+  stop: () => void;
   setImported: (i: ImportedChain | null) => void;
 
-  baseSpot: number;
-  spot: number;
-  range: { min: number; max: number; step: number };
-  profile: GexProfile;
-  /** "S&P 500", or the label of the imported data */
-  market: string;
+  markets: MarketView[];
+  current: MarketView;
   scenarioBlurb: string;
 }
 
 const Ctx = createContext<ChainState | null>(null);
 
-export function ChainProvider({ children }: { children: ReactNode }) {
-  const [ticker, setTickerRaw] = useState<TickerId>("SPX");
-  const [scenario, setScenarioRaw] = useState<ScenarioId>("baseline");
-  const [expiryFilter, setExpiryFilter] = useState<ExpiryFilter>("all");
-  const [spotOverride, setSpotOverride] = useState<number | null>(null);
-  const [imported, setImportedRaw] = useState<ImportedChain | null>(null);
+const FRAME_MS = 50;
+const FRAMES = 80;
+const TICKER_IDS = Object.keys(TICKERS) as TickerId[];
 
-  const setTicker = (t: TickerId) => {
-    setTickerRaw(t);
-    setSpotOverride(null);
-    setImportedRaw(null);
+export function ChainProvider({ children }: { children: ReactNode }) {
+  const [ticker, setTicker] = useState<TickerId>("SPX");
+  const [scenario, setScenarioRaw] = useState<ScenarioId>("baseline");
+  const [expiryFilter, setExpiryFilterRaw] = useState<ExpiryFilter>("all");
+  const [move, setMoveRaw] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [imported, setImportedRaw] = useState<ImportedChain | null>(null);
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const stop = () => {
+    if (timer.current) clearInterval(timer.current);
+    timer.current = null;
+    setPlaying(false);
+  };
+  useEffect(() => stop, []);
+
+  const setMove = (pct: number) => {
+    stop();
+    setMoveRaw(Math.round(pct * 10) / 10);
   };
   const setScenario = (s: ScenarioId) => {
+    setMove(0);
     setScenarioRaw(s);
-    setSpotOverride(null);
     setImportedRaw(null);
   };
+  const setExpiryFilter = (f: ExpiryFilter) => {
+    stop();
+    setExpiryFilterRaw(f);
+  };
   const setImported = (i: ImportedChain | null) => {
+    setMove(0);
     setImportedRaw(i);
-    setExpiryFilter("all");
-    setSpotOverride(null);
+    setExpiryFilterRaw("all");
   };
 
-  const value = useMemo<ChainState>(() => {
-    const generated = generateChain(ticker, scenario);
-    const rows = imported ? imported.rows : generated.rows;
-    const baseSpot = imported
-      ? (imported.price ?? middleStrike(imported.rows))
-      : generated.spot;
-    const range = sliderRange(
-      baseSpot,
-      imported ? niceStep(baseSpot / 1000) : TICKERS[ticker].strikeStep / 5
-    );
-    const spot = spotOverride ?? baseSpot;
-    const profile = buildProfile(filterByExpiry(rows, expiryFilter), spot);
-    return {
-      ticker,
-      scenario,
-      expiryFilter,
-      spotOverride,
-      imported,
-      setTicker,
-      setScenario,
-      setExpiryFilter,
-      setSpotOverride,
-      setImported,
-      baseSpot,
-      spot,
-      range,
-      profile,
-      market: imported ? imported.label : TICKERS[ticker].short,
-      scenarioBlurb: imported
-        ? imported.price === null
-          ? "Your data. The price starts at the middle level, so use the slider to set it."
-          : "Your data, kept in this browser tab only."
-        : SCENARIOS[scenario].blurb,
-    };
-  }, [ticker, scenario, expiryFilter, spotOverride, imported]);
+  const sources = useMemo(
+    () =>
+      imported
+        ? [{ id: "mine", name: imported.label, base: imported.price ?? middleStrike(imported.rows), rows: imported.rows, rowStep: 0 }]
+        : TICKER_IDS.map((id) => {
+            const { rows, spot } = generateChain(id, scenario);
+            // S&P 500 strikes are 25 apart. Every other one lines up with the funds.
+            const rowStep = id === "SPX" ? TICKERS.SPX.minorRound : TICKERS[id].strikeStep;
+            return { id, name: TICKERS[id].short, base: spot, rows, rowStep };
+          }),
+    [imported, scenario]
+  );
+  const markets = useMemo(() => sources.map((s) => buildView(s, move, expiryFilter)), [sources, move, expiryFilter]);
+  const target = playTarget(markets);
 
+  const play = () => {
+    stop();
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setMoveRaw(target);
+      return;
+    }
+    let frame = 0;
+    setPlaying(true);
+    timer.current = setInterval(() => {
+      frame += 1;
+      setMoveRaw(Math.round(target * (frame / FRAMES) * 10) / 10);
+      if (frame >= FRAMES) stop();
+    }, FRAME_MS);
+  };
+
+  const value: ChainState = {
+    ticker,
+    scenario,
+    expiryFilter,
+    move,
+    playing,
+    target,
+    imported,
+    setTicker,
+    setScenario,
+    setExpiryFilter,
+    setMove,
+    play,
+    stop,
+    setImported,
+    markets,
+    current: markets.find((m) => m.id === ticker) ?? markets[0],
+    scenarioBlurb: imported
+      ? imported.price === null
+        ? "Your data. No price was given, so it starts at the middle strike."
+        : "Your data, kept in this browser tab only."
+      : SCENARIOS[scenario].blurb,
+  };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

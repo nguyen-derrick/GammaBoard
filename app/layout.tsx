@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://gammaboard.vercel.app"),
   ...pageMeta(
     "Price Levels That May Slow or Speed Up the Market",
-    "Market map by Derrick Nguyen of the price levels where moves may slow down or speed up, each one explained in plain language."
+    "Three market heatmaps by Derrick Nguyen that mark the prices where moves may slow down or speed up, explained in plain language."
   ),
 };
 

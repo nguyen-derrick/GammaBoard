@@ -1,15 +1,17 @@
 # GammaBoard
 
-A map of the stock market prices where moves may slow down or speed up, with each level explained in plain language. Built by [Derrick Nguyen](https://derricknguyen.vercel.app/).
+Three heatmaps, side by side, of the stock market prices where moves may slow down or speed up, each one explained in plain language. Built by [Derrick Nguyen](https://derricknguyen.vercel.app/).
 
 **Live:** https://gammaboard.vercel.app
 
-It opens on sample data shaped like a typical S&P 500 day. It is for learning, not financial advice.
+It opens on sample data shaped like a typical day in the S&P 500, SPY and QQQ. It is for learning, not financial advice.
 
 ## What It Does
 
-- **Price Levels** (home): a price ladder with the price now, the level that tends to slow moves, the level that may speed them up, and the tipping point between a calm and a jumpy market. One sentence reads the whole picture, and it changes with the price, the market and the kind of day.
-- **Play a Price Drop** walks the price across the tipping point and recalculates everything on the way.
+- **Price Levels** (home): the S&P 500, SPY and QQQ as heatmaps with matching rows. Green prices tend to slow moves and red ones may speed them up. One sentence on top counts how many markets are calm.
+- **Move All Three Prices**: drag the slider, drag a price bar or press Play. Every market moves by the same percent and recalculates on the way.
+- **Any cell** explains itself in one sentence, with its pull, its distance from the price and its open contracts. Hover, tap or use the arrow keys.
+- **Any market opens up close**, with every column, a price ladder and its three main levels.
 - **Running Total**: the pull at every price added up from lowest to highest.
 - **Learn**: three short ideas and a plain-words glossary.
 - **Use Your Own Data**: paste or load a CSV of real option contracts. It stays in the browser.
@@ -24,7 +26,7 @@ It opens on sample data shaped like a typical S&P 500 day. It is for learning, n
 
 ## How the Numbers Work
 
-All the calculations are in [lib/gex.ts](lib/gex.ts), written from scratch.
+The formulas are in [lib/gex.ts](lib/gex.ts), written from scratch. The heatmap rows, colors and comparison sentence are in [lib/heatmap.ts](lib/heatmap.ts).
 
 1. **Gamma** for each contract comes from the Black-Scholes formula:
 
@@ -57,7 +59,7 @@ To load your own, use a CSV with `strike`, `type` and `open_interest`. `expiry` 
 ```bash
 npm install
 npm run dev      # http://localhost:3000
-npm test         # calculations, wording, import and label layout
+npm test         # calculations, heatmaps, wording, import and label layout
 npm run build
 ```
 

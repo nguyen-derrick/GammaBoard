@@ -1,10 +1,10 @@
 /**
  * Turns a calculated profile into what the page says and draws: percentages,
- * the one-sentence reading, the slider range and label positions.
+ * the one-sentence reading, axis ticks and label positions.
  * Pure functions, tested in levels.test.ts.
  */
 
-import type { GexProfile } from "./gex";
+import { formatDollars, type GexProfile } from "./gex";
 
 export type Zone = "calm" | "jumpy";
 
@@ -105,25 +105,9 @@ export function niceTicks(min: number, max: number, count: number): number[] {
   return ticks;
 }
 
-/**
- * Slider range of about 5% either side. The ends sit a whole number of steps
- * from the starting price, so the starting price is always a real slider stop.
- */
-export function sliderRange(base: number, step: number) {
-  const half = Math.max(1, Math.floor((base * 0.05) / step + 1e-9)) * step;
-  return { min: base - half, max: base + half, step };
-}
-
-/** Where the "play" button takes the price: just past the tipping point. */
-export function playTarget(
-  base: number,
-  flip: number | null,
-  range: { min: number; max: number; step: number }
-): number {
-  if (flip === null || flip <= range.min || flip >= range.max) return range.min;
-  const past = flip < base ? flip - base * 0.015 : flip + base * 0.015;
-  const snapped = base + Math.round((past - base) / range.step) * range.step;
-  return Math.min(range.max, Math.max(range.min, snapped));
+/** Axis labels: "$4Bn", "$500M". */
+export function shortDollars(v: number): string {
+  return formatDollars(v).replace(/\.0+(?=Bn)/, "").replace(/(\.\d)0(?=Bn)/, "$1").replace("-", "−");
 }
 
 /**

@@ -1,1 +1,1 @@
-GammaBoard price ladder: price now 6,800, a level that slows moves at 6,900, a tipping point at 6,613 and a level that speeds moves up at 6,500.
+GammaBoard heatmaps for the S&P 500, SPY and QQQ, with green prices that slow moves, red prices that speed them up, and a line at the price now.

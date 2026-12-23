@@ -4,7 +4,7 @@ import { Intro } from "@/components/shell";
 import { pageMeta } from "@/lib/meta";
 
 export const metadata: Metadata = pageMeta(
-  "How to Read the Map",
+  "How to Read the Heatmaps",
   "Three short ideas that explain why some price levels may slow the market down and others may speed it up."
 );
 
@@ -12,21 +12,21 @@ const WORDS: [string, string, string][] = [
   ["Slow-Down Level", "call wall", "Strongest slow-down pull."],
   ["Speed-Up Level", "put wall", "Strongest speed-up pull."],
   ["Tipping Point", "gamma flip", "Where the pull switches sides."],
-  ["Pull", "gamma exposure (GEX)", "Trading for each 1% move."],
+  ["Pull", "gamma exposure (GEX)", "Trading for each 1% move. Stronger pull, deeper color."],
   ["Big Expiry", "OPEX", "A date when many contracts end together."],
   ["1 Day Left", "0DTE", "Contracts on their last day."],
 ];
 
 const LIMITS: [string, string][] = [
-  ["It describes the size of moves, not the direction.", "The map says how a market may behave near a price, never where it goes next."],
+  ["It describes the size of moves, not the direction.", "The heatmaps say how a market may behave near a price, never where it goes next."],
   ["It relies on one common assumption.", "Calls are counted as slowing moves and puts as speeding them up. Public data does not reveal who holds which side."],
-  ["It opens with sample data.", "The contracts are generated to look like a typical S&P 500 day. Real option data can be loaded on the Price Levels page."],
+  ["It opens with sample data.", "The contracts are generated to look like a typical day in each market. Real option data can be loaded on the Price Levels page."],
 ];
 
 export default function LearnPage() {
   return (
     <>
-      <Intro title="How to Read the Map" actions={<Link href="/" className="s-btn s-btn-main">See the Price Levels</Link>}>
+      <Intro title="How to Read the Heatmaps" actions={<Link href="/" className="s-btn s-btn-main">See the Price Levels</Link>}>
         Three short ideas behind the calm prices and the jumpy ones.
       </Intro>
 
@@ -56,7 +56,7 @@ export default function LearnPage() {
           </dl>
         </section>
         <section className="s-card">
-          <h2>What the Map Leaves Out</h2>
+          <h2>What the Heatmaps Leave Out</h2>
           <ul className="mt-2">
             {LIMITS.map(([title, text]) => (
               <li key={title} className="border-t border-edge py-3 leading-relaxed text-ink-dim first:border-0">
