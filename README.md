@@ -1,6 +1,6 @@
 # GammaBoard
 
-Three heatmaps, side by side, of the stock market prices where moves may slow down or speed up, each one explained in plain language. Built by [Derrick Nguyen](https://derricknguyen.vercel.app/).
+Three stock markets on one shared heatmap, showing the prices where moves may slow down or speed up, explained in plain language. Built by [Derrick Nguyen](https://derricknguyen.vercel.app/).
 
 **Live:** https://gammaboard.vercel.app
 
@@ -8,9 +8,10 @@ It opens on sample data shaped like a typical day in the S&P 500, SPY and QQQ. I
 
 ## What It Does
 
-- **Price Levels** (home): the S&P 500, SPY and QQQ as heatmaps with matching rows. Green prices tend to slow moves and red ones may speed them up. One sentence on top counts how many markets are calm.
-- **Move All Three Prices**: drag the slider, drag a price bar or press Play. Every market moves by the same percent and recalculates on the way.
-- **Any cell** explains itself in one sentence, with its pull, its distance from the price and its open contracts. Hover, tap or use the arrow keys.
+- **Price Levels** (home): the S&P 500, SPY and QQQ drawn on one scale, in percent from the starting price. Cool colors tend to slow moves and hot colors may speed them up. The headline counts how many markets look calm.
+- **Agreement**: when a level sits at the same distance in all three markets, a band joins it across the page.
+- **One price line** crosses all three markets. Drag it, use the arrow keys or press Play, and every market recalculates on the way.
+- **Any cell** explains itself in one sentence, with its pull, its distance from the price and its open contracts, and lights up its match in the other markets.
 - **Any market opens up close**, with every column, a price ladder and its three main levels.
 - **Running Total**: the pull at every price added up from lowest to highest.
 - **Learn**: three short ideas and a plain-words glossary.
@@ -26,7 +27,7 @@ It opens on sample data shaped like a typical day in the S&P 500, SPY and QQQ. I
 
 ## How the Numbers Work
 
-The formulas are in [lib/gex.ts](lib/gex.ts), written from scratch. The heatmap rows, colors and comparison sentence are in [lib/heatmap.ts](lib/heatmap.ts).
+The formulas are in [lib/gex.ts](lib/gex.ts), written from scratch. The shared scale, colors and agreement check are in [lib/field.ts](lib/field.ts).
 
 1. **Gamma** for each contract comes from the Black-Scholes formula:
 

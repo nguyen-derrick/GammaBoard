@@ -1,1 +1,1 @@
-GammaBoard heatmaps for the S&P 500, SPY and QQQ, with green prices that slow moves, red prices that speed them up, and a line at the price now.
+GammaBoard: the S&P 500, SPY and QQQ on one shared heatmap, with one price line across all three and a band joining the level where they agree.

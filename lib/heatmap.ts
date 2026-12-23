@@ -1,12 +1,12 @@
 /**
  * Data and wording for the three heatmaps: pull per strike and time left,
- * which rows to show, the shared percent move and the comparison sentence.
+ * which rows to show, and the shared percent move.
  * The option maths itself lives in gex.ts. Tested in heatmap.test.ts.
  */
 
 import { EXPIRY_META, type ExpiryFilter } from "./chain";
 import { buildProfile, rowGex, type ChainRow, type ExpiryBucket, type GexProfile } from "./gex";
-import { formatLevel, pctFrom, zoneOf } from "./levels";
+import { formatLevel, pctFrom } from "./levels";
 
 export const BUCKETS = Object.keys(EXPIRY_META) as ExpiryBucket[];
 export type Column = ExpiryBucket | "total";
@@ -211,52 +211,6 @@ export function sameDistance(view: MarketView, pct: number, count: number): Heat
     (best, r) => (best === null || Math.abs(r.strike - target) < Math.abs(best.strike - target) ? r : best),
     null
   );
-}
-
-const NUMBERS = ["None", "One", "Two", "Three"];
-const the = (view: MarketView) => `the ${view.name}`;
-const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
-
-/** The headline and sentence that compare the markets. */
-export function compareMarkets(views: MarketView[]): { headline: string; text: string; calm: number } {
-  const calmOnes = views.filter((v) => zoneOf(v.profile) === "calm");
-  const jumpyOnes = views.filter((v) => zoneOf(v.profile) === "jumpy");
-  const calm = calmOnes.length;
-  const n = views.length;
-
-  const nearest = views
-    .filter((v) => v.profile.flip !== null)
-    .map((v) => ({ v, pct: pctFrom(v.spot, v.profile.flip as number) }))
-    .sort((a, b) => Math.abs(a.pct) - Math.abs(b.pct))[0];
-  const away = nearest ? `${Math.abs(nearest.pct).toFixed(1)}%` : "";
-
-  if (n === 1) {
-    const size = calm ? "smaller" : "bigger";
-    return {
-      calm,
-      headline: `${views[0].name} in the ${calm ? "Calm" : "Jumpy"} Zone`,
-      text: nearest
-        ? `Moves tend to be ${size} here. The tipping point is ${away} away.`
-        : `Moves tend to be ${size} here, and there is no tipping point in range.`,
-    };
-  }
-  if (calm === n || calm === 0) {
-    const size = calm ? "smaller" : "bigger";
-    const zone = calm ? "Calm" : "Jumpy";
-    return {
-      calm,
-      headline: `All ${NUMBERS[n] ?? n} in the ${zone} Zone`,
-      text: nearest
-        ? `Moves tend to be ${size}. ${capital(the(nearest.v))} is closest to ${calm ? "turning jumpy" : "calming down"}, ${away} away.`
-        : `Moves tend to be ${size}, with no tipping point in range.`,
-    };
-  }
-  const few = calm === 1 ? calmOnes[0] : jumpyOnes[0];
-  return {
-    calm,
-    headline: `${calm} of ${n} in the Calm Zone`,
-    text: `The markets are split. Moves tend to be ${calm === 1 ? "smaller" : "bigger"} in ${the(few)} and ${calm === 1 ? "bigger" : "smaller"} in the other two.`,
-  };
 }
 
 /**

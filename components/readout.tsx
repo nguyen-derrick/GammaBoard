@@ -2,7 +2,7 @@
 
 import type { Pick } from "./heat-panel";
 import { Pct } from "./pct";
-import { COLUMN_LABEL, explainCell, formatCell, heatLevel, heatUnit, sameDistance, strongest, type MarketView } from "@/lib/heatmap";
+import { COLUMN_LABEL, explainCell, formatCell, heatLevel, heatUnit, sameDistance, strongest, type HeatRow, type MarketView } from "@/lib/heatmap";
 import { pctFrom } from "@/lib/levels";
 
 /** One plain sentence and the facts for the cell being pointed at. */
@@ -28,10 +28,13 @@ export function Readout({ markets, pick }: { markets: MarketView[]; pick: Pick }
   );
 }
 
-/** For each other market, the strike at the same distance from its price. */
+const nearest = (m: MarketView, pct: number) =>
+  m.heat.reduce<HeatRow | null>((best, r) => (best === null || Math.abs(pctFrom(m.spot, r.strike) - pct) < Math.abs(pctFrom(m.spot, best.strike) - pct) ? r : best), null);
+
+/** For each other market, the strike at the same distance from its price. 0 rows means any strike. */
 export function twins(markets: MarketView[], pick: Pick, rows: number): Record<string, number | null> {
   const view = markets.find((m) => m.id === pick.market);
   if (!view) return {};
   const pct = pctFrom(view.spot, pick.strike);
-  return Object.fromEntries(markets.filter((m) => m !== view).map((m) => [m.id, sameDistance(m, pct, rows)?.strike ?? null]));
+  return Object.fromEntries(markets.filter((m) => m !== view).map((m) => [m.id, (rows > 0 ? sameDistance(m, pct, rows) : nearest(m, pct))?.strike ?? null]));
 }

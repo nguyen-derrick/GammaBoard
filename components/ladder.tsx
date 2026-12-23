@@ -60,7 +60,7 @@ export function Ladder({ profile, baseSpot, market }: { profile: GexProfile; bas
   const tags: Tag[] = [];
   if (callWall !== null)
     tags.push({ kind: "slow", level: callWall, label: "Slows Moves", fill: "var(--pos)", ink: "var(--on-pos)", text: "var(--pos-text)" });
-  tags.push({ kind: "price", level: spot, label: `Price Now ${formatLevel(spot)}`, fill: "var(--brand)", ink: "var(--on-brand)", text: "" });
+  tags.push({ kind: "price", level: spot, label: `Price Now ${formatLevel(spot)}`, fill: "var(--s-ink)", ink: "var(--s-bg)", text: "" });
   if (flipInView)
     tags.push({ kind: "tip", level: flip, label: "Tipping Point", fill: "var(--s-panel)", ink: "var(--s-ink)", text: "var(--s-ink)" });
   if (putWall !== null)
@@ -107,7 +107,7 @@ export function Ladder({ profile, baseSpot, market }: { profile: GexProfile; bas
         <span key={t} className="gb-tick" style={{ top: y(t) }}>{formatLevel(t)}</span>
       ))}
       {keys.map((k, i) => (
-        <span key={i} className="gb-key" style={{ top: keyY[i], color: k.price ? "var(--brand)" : undefined }}>{k.label}</span>
+        <span key={i} className="gb-key" style={{ top: keyY[i], color: k.price ? "var(--s-ink)" : undefined }}>{k.label}</span>
       ))}
 
       {callWall !== null && <div className="gb-reach" style={{ top: y(callWall) - 1, background: "var(--pos)" }} />}

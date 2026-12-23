@@ -3,38 +3,41 @@
 import { useEffect, useState } from "react";
 import { Star, UploadSimple } from "@phosphor-icons/react";
 import { useChain } from "./chain-provider";
+import { Field } from "./field";
 import { HeatPanel, type Pick } from "./heat-panel";
 import { ImportDialog } from "./import-dialog";
 import { Ladder } from "./ladder";
 import { LevelList } from "./level-list";
 import { MarketDialog } from "./market-dialog";
 import { BackToSample, DayPicker, TimeLeftPicker } from "./pickers";
-import { PriceMover } from "./price-mover";
+import { PlayButton, PriceMover } from "./price-mover";
 import { PullTable } from "./pull-table";
 import { Readout, twins } from "./readout";
+import { SourceNote } from "./source-note";
 import type { TickerId } from "@/lib/chain";
-import { compareMarkets, heatUnit, strongest, type MarketView } from "@/lib/heatmap";
+import { agreementText, sharedLevels, verdict } from "@/lib/field";
+import { strongest, type MarketView } from "@/lib/heatmap";
 
-const ROWS = 11;
 const startOn = (m: MarketView): Pick => ({ market: m.id, strike: strongest(m)?.strike ?? 0, column: "total" });
 
-/** The answer: one sentence that compares the markets, then three heatmaps. */
+/** The answer as the headline, then three markets on one shared field. */
 export function Board() {
-  const { markets, current, imported, setTicker } = useChain();
+  const { markets, current, imported, setTicker, intro } = useChain();
   const [picked, setPicked] = useState<Pick | null>(null);
   const [hovered, setHovered] = useState<Pick | null>(null);
   const [open, setOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
 
+  // The first visit opens with one price drop, so the picture explains itself.
+  useEffect(() => intro(), []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // A pick can point at a market or strike that a new data set does not have.
   const known = (p: Pick | null) =>
     p && markets.some((m) => m.id === p.market && m.heat.some((r) => r.strike === p.strike)) ? p : null;
   const shown = known(hovered) ?? known(picked) ?? startOn(markets[0]);
-  const same = twins(markets, shown, ROWS);
-  const compare = compareMarkets(markets);
-  const mood = compare.calm === markets.length ? "calm" : compare.calm === 0 ? "jumpy" : "split";
-  const unit = heatUnit(Math.max(...markets.map((m) => Math.abs(strongest(m)?.total.gex ?? 0))));
   const only = imported ? markets[0] : null;
+  const { title, mood } = verdict(markets);
+  const agree = only ? "" : agreementText(sharedLevels(markets), mood);
 
   const openMarket = (id: string) => {
     setHovered(null);
@@ -43,18 +46,46 @@ export function Board() {
   };
 
   return (
-    <section className="s-card gb-board gb-home" aria-label="Market Heatmaps">
-      <div className="gb-answer">
-        <div className="gb-compare" data-mood={mood}>
-          <ZoneIcon mood={mood} />
-          <div>
-            <h2>{compare.headline}</h2>
-            <p>{compare.text}</p>
-          </div>
-          <Spoken text={`${compare.headline}. ${compare.text}`} />
+    <section className="gb-home" aria-label="Market Heatmaps" data-mood={mood}>
+      <div className="gb-hero">
+        <div>
+          <h1>{title.split(" ").slice(0, -1).join(" ")} <span data-word={title.split(" ").pop()}>{title.split(" ").pop()}</span></h1>
+          <p>GammaBoard lines up three stock markets to show where price moves may slow down or speed up. <SourceNote /></p>
         </div>
-        <PriceMover />
+        {!only && <PlayButton />}
+        <Spoken text={`${title}. ${agree}`} />
       </div>
+
+      {only ? (
+        <div className="s-card gb-single">
+          <div className="gb-stack">
+            <HeatPanel view={only} rows={14} pick={shown} twin={null} onPick={setPicked} onHover={setHovered} large />
+            <LevelList profile={only.profile} />
+          </div>
+          <div className="gb-stack">
+            <PriceMover />
+            <Readout markets={markets} pick={shown} />
+            <Ladder profile={only.profile} baseSpot={only.base} market={only.name} />
+            <PullTable view={only} />
+          </div>
+        </div>
+      ) : (
+        <div className="s-card gb-stage" data-active={known(picked) !== null || undefined}>
+          <div className="gb-agree">
+            <p>{agree}</p>
+          </div>
+            <ul className="gb-legend-row">
+              <li><Ramp sign="pos" /> <span>Slows<em> Moves</em></span></li>
+              <li><Ramp sign="neg" /> <span>Speeds Up<em> Moves</em></span></li>
+              <li><Star size={14} weight="fill" aria-hidden /> Strongest</li>
+            </ul>
+          <Field
+            markets={markets} pick={shown} active={known(hovered) !== null || known(picked) !== null} twins={twins(markets, shown, 0)}
+            onPick={setPicked} onHover={setHovered} onOpen={openMarket}
+          />
+          <Readout markets={markets} pick={shown} />
+        </div>
+      )}
 
       <div className="gb-choices">
         {!only && <DayPicker />}
@@ -66,38 +97,6 @@ export function Board() {
           </button>
         </div>
       </div>
-
-      <div className="gb-point" data-always={only ? true : undefined}><Readout markets={markets} pick={shown} /></div>
-
-      {only ? (
-        <div className="gb-single">
-          <div className="gb-stack">
-            <HeatPanel view={only} rows={14} pick={shown} twin={null} onPick={setPicked} onHover={setHovered} large />
-            <LevelList profile={only.profile} />
-          </div>
-          <div className="gb-stack">
-            <Ladder profile={only.profile} baseSpot={only.base} market={only.name} />
-            <PullTable view={only} />
-          </div>
-        </div>
-      ) : (
-        <div className="gb-three">
-          {markets.map((m) => (
-            <HeatPanel
-              key={m.id} view={m} rows={ROWS} pick={shown} twin={same[m.id] ?? null}
-              onPick={setPicked} onHover={setHovered} onOpen={() => openMarket(m.id)}
-            />
-          ))}
-        </div>
-      )}
-
-      <ul className="hm-key">
-        <li><Ramp sign="pos" /> Slows Moves</li>
-        <li><Ramp sign="neg" /> Speeds Up Moves</li>
-        <li><Star size={14} weight="fill" aria-hidden /> Strongest Level</li>
-        <li>Numbers are {unit.word} of dollars traded per 1% move.</li>
-        {!only && <li className="hm-hint">Tap a market to see every column.</li>}
-      </ul>
 
       {!only && (
         <MarketDialog
@@ -113,7 +112,7 @@ export function Board() {
 function Ramp({ sign }: { sign: "pos" | "neg" }) {
   return (
     <span className="gb-ramp" aria-hidden="true">
-      {[1, 2, 3, 4, 5].map((h) => <i key={h} className="hm-cell" data-sign={sign} data-heat={h} />)}
+      {[1, 2, 3, 4, 5, 6, 7, 8].map((h) => <i key={h} className="gf-cell" data-sign={sign} data-heat={h} />)}
     </span>
   );
 }
@@ -128,19 +127,4 @@ function Spoken({ text }: { text: string }) {
     return () => clearTimeout(wait);
   }, [text, first, said]);
   return <p className="sr-only" role="status">{said}</p>;
-}
-
-/** A gentle wave for calm, a sharp zigzag for jumpy, half of each for split. */
-function ZoneIcon({ mood }: { mood: "calm" | "jumpy" | "split" }) {
-  const d = {
-    calm: "M6 18c3.7-4 7.3-4 11 0s7.3 4 11 0",
-    jumpy: "M6 20l4.5-9 5 14 5-16 4 12 3.5-5",
-    split: "M5 17c3.500-4.500 7.500-4.500 11 0l3.500-7.500 4 15 3-10 2.500 3",
-  }[mood];
-  return (
-    <svg viewBox="0 0 34 34" aria-hidden="true">
-      <rect width="34" height="34" rx="10" fill="currentColor" />
-      <path d={d} fill="none" stroke="var(--s-panel)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
 }

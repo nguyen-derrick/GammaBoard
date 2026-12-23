@@ -69,7 +69,7 @@ export function RunningTotalChart({ profile }: { profile: GexProfile }) {
         {flip !== null && flip >= first && flip <= last && (
           <line x1={x(flip)} x2={x(flip)} y1={TOP} y2={H - BOTTOM} stroke="var(--s-dim)" strokeWidth={2} strokeDasharray="5 4" />
         )}
-        <line x1={x(spot)} x2={x(spot)} y1={TOP} y2={H - BOTTOM} stroke="var(--brand)" strokeWidth={2} />
+        <line x1={x(spot)} x2={x(spot)} y1={TOP} y2={H - BOTTOM} stroke="var(--s-ink)" strokeWidth={2} />
         {cumCross !== null && <circle cx={x(cumCross)} cy={zero} r={5.5} fill="var(--s-panel)" stroke="var(--s-ink)" strokeWidth={2.5} />}
         {row && (
           <>

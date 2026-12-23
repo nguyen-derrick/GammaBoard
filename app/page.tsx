@@ -1,19 +1,15 @@
 import { Board } from "@/components/board";
-import { AboutTool, Intro } from "@/components/shell";
-import { SourceNote } from "@/components/source-note";
+import { AboutTool } from "@/components/shell";
 
 export default function HomePage() {
   return (
     <>
-      <Intro title="See Where the Market May Slow or Speed Up">
-        GammaBoard compares three stock markets side by side and marks the prices where moves may lose steam or pick up speed. <SourceNote />
-      </Intro>
       <Board />
       <AboutTool
         steps={[
-          ["Count the Contracts", "Options are contracts that pay off when a price moves. The board starts with how many are open at each price."],
+          ["Count the Contracts", "Options are contracts that pay off when a price moves. Each column groups them by time left: a day, week, month or quarter."],
           ["Estimate the Pull", "Big trading firms buy and sell to balance those contracts. Black-Scholes, a standard pricing formula, estimates how much at each price."],
-          ["Compare the Markets", "Each heatmap marks its strongest prices and its tipping point. The sentence on top counts how many markets look calm."],
+          ["Look for Agreement", "One scale lines up all three markets, and matching levels join into a band. SPY follows the S&P 500, so QQQ is the real second opinion."],
         ]}
         skills={[
           ["Skills", ["Black-Scholes", "Gamma Exposure", "Risk Analysis", "Heatmap Design", "Data Visualization", "UX Design", "Accessibility", "Simplifying Complex Ideas", "Curiosity", "Problem Solving", "Attention to Detail"]],

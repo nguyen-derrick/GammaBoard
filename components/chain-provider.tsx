@@ -31,6 +31,8 @@ interface ChainState {
   setExpiryFilter: (f: ExpiryFilter) => void;
   setMove: (pct: number) => void;
   play: () => void;
+  /** one drop and recovery on the first visit; returns its clean-up */
+  intro: () => () => void;
   stop: () => void;
   setImported: (i: ImportedChain | null) => void;
 
@@ -43,6 +45,7 @@ const Ctx = createContext<ChainState | null>(null);
 
 const FRAME_MS = 50;
 const FRAMES = 80;
+const INTRO_FRAMES = 76;
 const TICKER_IDS = Object.keys(TICKERS) as TickerId[];
 
 export function ChainProvider({ children }: { children: ReactNode }) {
@@ -110,6 +113,23 @@ export function ChainProvider({ children }: { children: ReactNode }) {
     }, FRAME_MS);
   };
 
+  const intro = () => {
+    const seen = sessionStorage.getItem("gammaboard-intro");
+    if (seen || move !== 0 || imported || matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
+    const wait = setTimeout(() => {
+      sessionStorage.setItem("gammaboard-intro", "1");
+      stop();
+      setPlaying(true);
+      let frame = 0;
+      timer.current = setInterval(() => {
+        frame += 1;
+        setMoveRaw(Math.round(target * Math.sin((Math.PI * frame) / INTRO_FRAMES) ** 2 * 10) / 10);
+        if (frame >= INTRO_FRAMES) stop();
+      }, FRAME_MS);
+    }, 1100);
+    return () => clearTimeout(wait);
+  };
+
   const value: ChainState = {
     ticker,
     scenario,
@@ -123,6 +143,7 @@ export function ChainProvider({ children }: { children: ReactNode }) {
     setExpiryFilter,
     setMove,
     play,
+    intro,
     stop,
     setImported,
     markets,

@@ -4,7 +4,6 @@ import { gexByStrike } from "./gex";
 import {
   BUCKETS,
   buildView,
-  compareMarkets,
   explainCell,
   formatCell,
   gridItems,
@@ -88,38 +87,6 @@ describe("shared percent move", () => {
   it("play never leaves the slider range", () => {
     for (const day of DAYS) for (const f of ["all", ...BUCKETS] as ExpiryFilter[]) {
       expect(Math.abs(playTarget(three(day, 0, f)))).toBeLessThanOrEqual(MOVE_LIMIT);
-    }
-  });
-});
-
-describe("comparison sentence", () => {
-  it("opens with all three calm and names the closest to turning", () => {
-    const c = compareMarkets(three("baseline"));
-    expect(c.headline).toBe("All Three in the Calm Zone");
-    expect(c.text).toBe("Moves tend to be smaller. The S&P 500 is closest to turning jumpy, 2.8% away.");
-  });
-  it("counts the split as prices fall", () => {
-    expect(compareMarkets(three("baseline", -3)).headline).toBe("2 of 3 in the Calm Zone");
-    expect(compareMarkets(three("baseline", -3)).text).toContain("bigger in the S&P 500");
-    expect(compareMarkets(three("baseline", -3.5)).headline).toBe("1 of 3 in the Calm Zone");
-    expect(compareMarkets(three("baseline", -3.5)).text).toContain("smaller in the QQQ Fund");
-    expect(compareMarkets(three("baseline", -4.2)).headline).toBe("All Three in the Jumpy Zone");
-  });
-  it("reads the jumpy day", () => {
-    const c = compareMarkets(three("trend"));
-    expect(c.headline).toBe("All Three in the Jumpy Zone");
-    expect(c.text).toContain("calming down");
-  });
-  it("works for one market and with no tipping point", () => {
-    expect(compareMarkets([view("SPX")]).headline).toBe("S&P 500 in the Calm Zone");
-    expect(compareMarkets(three("baseline", 0, "quarterly")).text).toContain("no tipping point in range");
-  });
-  it("matches the zone of each market on every day and move", () => {
-    for (const day of DAYS) for (const pct of [-6, -4, -2, 0, 2, 4, 6]) {
-      const views = three(day, pct);
-      const c = compareMarkets(views);
-      expect(c.calm).toBe(views.filter((v) => v.profile.netGex >= 0).length);
-      expect(c.text).not.toMatch(/\b(will|buy|sell|should)\b/i);
     }
   });
 });
