@@ -23,6 +23,8 @@ export interface TickerConfig {
   /** strikes divisible by this get the biggest OI boost */
   majorRound: number;
   minorRound: number;
+  /** quieter strikes between the regular ones: this many dollars above each */
+  between: number;
   /** overall OI scale so GEX magnitudes look right for the product */
   oiScale: number;
 }
@@ -36,6 +38,7 @@ export const TICKERS: Record<TickerId, TickerConfig> = {
     strikeStep: 25,
     majorRound: 100,
     minorRound: 50,
+    between: 0,
     oiScale: 2300,
   },
   SPY: {
@@ -46,6 +49,7 @@ export const TICKERS: Record<TickerId, TickerConfig> = {
     strikeStep: 5,
     majorRound: 10,
     minorRound: 5,
+    between: 2,
     oiScale: 42000,
   },
   QQQ: {
@@ -56,6 +60,7 @@ export const TICKERS: Record<TickerId, TickerConfig> = {
     strikeStep: 5,
     majorRound: 10,
     minorRound: 5,
+    between: 2,
     oiScale: 26000,
   },
 };
@@ -210,7 +215,12 @@ export function generateChain(
 
   const rows: ChainRow[] = [];
 
-  for (let strike = lo; strike <= hi; strike += strikeStep) {
+  // The in-between strikes have their own dice, so the main ones never change.
+  const list: number[] = [];
+  for (let k = lo; k <= hi; k += strikeStep) list.push(k);
+  if (ticker.between > 0) for (let k = lo; k < hi; k += strikeStep) list.push(k + ticker.between);
+
+  for (const strike of list) {
     const dist = (strike - spot) / spot;
 
     // Bell-shaped base OI around spot, with a floor so the far wings are
@@ -224,6 +234,7 @@ export function generateChain(
     let round = 1;
     if (strike % majorRound === 0) round = 2.3;
     else if (strike % minorRound === 0) round = 1.45;
+    else if (ticker.between > 0) round = 0.7;
 
     for (const bucket of Object.keys(EXPIRY_META) as ExpiryBucket[]) {
       const meta = EXPIRY_META[bucket];

@@ -40,6 +40,8 @@ interface ChainState {
   setImported: (i: ImportedChain | null) => void;
 
   markets: MarketView[];
+  /** the contracts behind each market, by id */
+  rowsOf: Record<string, ChainRow[]>;
   current: MarketView;
   scenarioBlurb: string;
 }
@@ -62,7 +64,7 @@ const introPath = (target: number) =>
     return n === FRAMES ? 0 : target * (n <= 54 ? ease(n / 38) : 1 - ease((n - 54) / 26));
   });
 /** A dragged price gets there in ordinary-sized candles, not one giant one. */
-const dragPath = (to: number) => playPath(to, (FRAMES / PLAYED) * Math.min(PLAYED, Math.ceil(Math.abs(to) / 0.42)));
+const dragPath = (to: number) => playPath(to, (FRAMES / PLAYED) * Math.min(PLAYED, Math.ceil(Math.abs(to) / 0.26)));
 const TICKER_IDS = Object.keys(TICKERS) as TickerId[];
 
 export function ChainProvider({ children }: { children: ReactNode }) {
@@ -117,6 +119,7 @@ export function ChainProvider({ children }: { children: ReactNode }) {
     [imported, scenario]
   );
   const markets = useMemo(() => sources.map((s) => buildView(s, move, expiryFilter)), [sources, move, expiryFilter]);
+  const rowsOf = useMemo(() => Object.fromEntries(sources.map((s) => [s.id, s.rows])), [sources]);
   const target = playTarget(markets);
 
   /** Plays a path of percents, one step per frame. */
@@ -172,6 +175,7 @@ export function ChainProvider({ children }: { children: ReactNode }) {
     stop,
     setImported,
     markets,
+    rowsOf,
     current: markets.find((m) => m.id === ticker) ?? markets[0],
     scenarioBlurb: imported
       ? imported.price === null

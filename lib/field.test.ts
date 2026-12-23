@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateChain, SCENARIOS, TICKERS, type ScenarioId, type TickerId } from "./chain";
-import { agreementText, bands, frame, heatStep, peak, place, sharedLevels, verdict } from "./field";
+import { agreementText, bands, labelled, frame, heatStep, peak, place, sharedLevels, verdict } from "./field";
 import { buildView } from "./heatmap";
 
 const views = (scenario: ScenarioId, move = 0) =>
@@ -30,7 +30,7 @@ describe("bands", () => {
   it("follow the part of the scale in view", () => {
     expect(place(0, wide)).toBe(0.5);
     expect(place(6, wide)).toBe(0);
-    expect(bands(views("baseline")[1], { lo: -1, hi: 1 }).length).toBeLessThan(6);
+    expect(bands(views("baseline")[1], { lo: -1, hi: 1 }).length).toBeLessThan(8);
   });
   it("open on a view that holds every marked level nearby", () => {
     for (const scenario of ["baseline", "trend"] as const) {
@@ -65,7 +65,7 @@ describe("agreement", () => {
     expect(normal.slow.levels).toEqual([6900, 690, 620]);
     expect(normal.slow.pct).toBeCloseTo(1.53, 1);
     expect(agreementText(normal)).toBe("All three agree: moves may slow about 1.5% above the current price.");
-    expect(normal.tip.agree).toBe(false);
+    expect(normal.tip.agree).toBe(true);
   });
   it("holds every market at the price on a quiet day, with no faint levels marked", () => {
     const quiet = sharedLevels(views("pin"));
@@ -92,12 +92,26 @@ describe("agreement", () => {
   });
 });
 
+describe("labelled", () => {
+  const spy = views("baseline", 0)[1];
+  it("never writes two numbers on top of each other and keeps the marked levels", () => {
+    for (const y of [{ lo: -5, hi: 3 }, { lo: -9, hi: 9 }, { lo: -1, hi: 1 }]) {
+      const list = bands(spy, y);
+      const marked = list.some((b) => b.row.strike === spy.profile.callWall) ? [spy.profile.callWall] : [];
+      const shown = labelled(list, marked);
+      const mids = list.filter((b) => shown.has(b.row.strike)).map((b) => b.top + b.height / 2);
+      for (let i = 1; i < mids.length; i++) expect(mids[i] - mids[i - 1]).toBeGreaterThanOrEqual(0.031);
+      if (marked.length > 0) expect(shown.has(marked[0] as number)).toBe(true);
+    }
+  });
+});
+
 describe("verdict", () => {
   it("counts the calm markets", () => {
     expect(verdict(views("baseline")).title).toBe("All Three Markets Look Calm");
     expect(verdict(views("trend"))).toEqual({ title: "All Three Markets Look Jumpy", mood: "jumpy" });
-    expect(verdict(views("baseline", -3)).title).toBe("2 of 3 Markets Look Calm");
-    expect(verdict(views("baseline", -3.5)).title).toBe("1 of 3 Markets Looks Calm");
+    expect(verdict(views("baseline", -2.8)).title).toBe("2 of 3 Markets Look Calm");
+    expect(verdict(views("baseline", -3)).title).toBe("1 of 3 Markets Looks Calm");
     expect(verdict(views("baseline", -4.2)).title).toBe("All Three Markets Look Jumpy");
     expect(verdict([views("baseline")[0]]).title).toBe("S&P 500 Looks Calm");
   });

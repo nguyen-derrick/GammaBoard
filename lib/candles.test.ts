@@ -36,10 +36,11 @@ describe("movedCandles", () => {
 });
 
 describe("candleTime", () => {
-  it("names the half hour", () => {
+  it("names the quarter hour", () => {
     expect(candleTime(0)).toBe("Mon 9:30 AM");
+    expect(candleTime(3)).toBe("Mon 10:15 AM");
     expect(candleTime(HISTORY)).toBe("Fri 10:30 AM");
-    expect(candleTime(HISTORY + AHEAD - 1)).toBe("Fri 3:30 PM");
+    expect(candleTime(HISTORY + AHEAD - 1)).toBe("Fri 3:45 PM");
     expect(candleTime(HISTORY + AHEAD)).toBe("");
   });
 });

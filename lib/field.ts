@@ -52,6 +52,26 @@ export function bands(view: MarketView, y: Range): Band[] {
   return out;
 }
 
+/** Rows closer than this, as a share of the board's height, cannot both hold text. */
+const LINE = 0.031;
+
+/**
+ * The strikes that get their numbers written out. When rows are thin or cut off
+ * at the edge, the ones that matter most go first.
+ */
+export function labelled(list: Band[], first: (number | null)[]): Set<number> {
+  const rank = (b: Band) => (first.includes(b.row.strike) ? Infinity : Math.abs(b.row.total.gex));
+  const taken: number[] = [];
+  const out = new Set<number>();
+  for (const b of [...list].sort((a, c) => rank(c) - rank(a) || a.top - c.top)) {
+    const mid = b.top + b.height / 2;
+    if (mid < LINE / 2 || mid > 1 - LINE / 2 || taken.some((t) => Math.abs(t - mid) < LINE)) continue;
+    taken.push(mid);
+    out.add(b.row.strike);
+  }
+  return out;
+}
+
 /** The biggest single cell in a market, so its colours use the full range. */
 export function peak(view: MarketView, counted: Column[] = BUCKETS): number {
   return Math.max(0, ...view.heat.flatMap((r) => counted.map((c) => Math.abs(r[c].gex))));

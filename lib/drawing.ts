@@ -16,6 +16,8 @@ export interface Drawing {
   id: string;
   tool: Exclude<Tool, "move">;
   points: Point[];
+  /** a short name given to it, like "Buy Zone" */
+  name?: string;
 }
 
 /** The nearest mark within reach, or the value as it is. */
@@ -46,7 +48,8 @@ export function readDrawings(text: string | null): Drawing[] {
         typeof d?.id === "string" &&
         ["line", "level", "box", "pen"].includes(d.tool) &&
         Array.isArray(d.points) && d.points.length > 0 &&
-        d.points.every((p: Point | null) => Number.isFinite(p?.x) && Number.isFinite(p?.y))
+        d.points.every((p: Point | null) => Number.isFinite(p?.x) && Number.isFinite(p?.y)) &&
+        (d.name === undefined || typeof d.name === "string")
     );
   } catch {
     return [];

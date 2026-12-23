@@ -8,9 +8,11 @@ It opens on sample data shaped like a typical day in the S&P 500, SPY and QQQ. I
 
 ## What It Does
 
-- **Price Chart** (home): candles with the Slow-Down, Speed-Up and Tipping Point levels drawn through them. Drag to pan, pinch or use the buttons to zoom.
-- **Drawing Tools**: Line, Level, Box and Draw, with move, delete and undo. A drawn level snaps to the marked levels and crosses all three boards. Drawings are saved in the browser.
-- **Three Boards**: the S&P 500, SPY and QQQ on the chart's own scale, in percent from the starting price. Tap a name to put that market on the chart. Cool colours tend to slow moves and hot colours may speed them up. The headline counts how many markets look calm.
+- **Price Chart** (home): 15-minute candles with the Slow-Down, Speed-Up and Tipping Point levels as named lines and price tags. Drag to pan, pinch or use the buttons to zoom.
+- **Pull Trail**: dots behind the candles for how strong the pull was at each price, at each moment. Every contract is priced again at that candle's price and time left.
+- **Averages and Momentum**: two moving averages (EMA 9 and 21), with RSI and MACD charts underneath.
+- **Drawing Tools**: Line, Level, Box and Draw, with move, name, delete and undo. A drawn level snaps to the marked levels and crosses all three boards. Drawings are saved in the browser.
+- **Three Boards**: the S&P 500, SPY and QQQ on the chart's own scale, in percent from the starting price. Each row has its price, its pull in dollars and the change in an hour, with a star on the strongest. Switch between Grid and Bars, or keep only the contracts with a day, week, month or quarter left. Tap a name to put that market on the chart.
 - **Agreement**: when a level sits at the same distance in all three markets, a band joins it across the page.
 - **One price line** crosses all three markets. Drag it, use the arrow keys or press Play, and new candles form while every market recalculates.
 - **Any cell** explains itself in one sentence, with its pull, its distance from the price and its open contracts, and lights up its match in the other markets.
@@ -29,7 +31,7 @@ It opens on sample data shaped like a typical day in the S&P 500, SPY and QQQ. I
 
 ## How the Numbers Work
 
-The formulas are in [lib/gex.ts](lib/gex.ts), written from scratch. The shared scale, colours and agreement check are in [lib/field.ts](lib/field.ts). Sample candles are in [lib/candles.ts](lib/candles.ts) and the drawing logic is in [lib/drawing.ts](lib/drawing.ts). The chart is plain SVG, with no charting library.
+The formulas are in [lib/gex.ts](lib/gex.ts), written from scratch. The shared scale, colours and agreement check are in [lib/field.ts](lib/field.ts). Sample candles are in [lib/candles.ts](lib/candles.ts), the pull trail and hourly change in [lib/trail.ts](lib/trail.ts), the averages, RSI and MACD in [lib/indicators.ts](lib/indicators.ts) and the drawing logic is in [lib/drawing.ts](lib/drawing.ts). The chart is plain SVG, with no charting library.
 
 Slow-Down and Speed-Up levels are set at the starting price and hold still while the price moves.
 

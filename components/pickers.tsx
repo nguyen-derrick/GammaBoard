@@ -3,21 +3,25 @@
 import { useId } from "react";
 import { useChain } from "./chain-provider";
 import { EXPIRY_META, SCENARIOS, TICKERS, type ExpiryFilter, type ScenarioId, type TickerId } from "@/lib/chain";
+import { BUCKETS } from "@/lib/heatmap";
 
-function Picker<T extends string>({ legend, options, value, onPick }: {
+export function Picker<T extends string>({ legend, options, value, onPick, quiet }: {
   legend: string;
-  options: [T, string][];
+  /** id, label, and the full name when the label is short */
+  options: [T, string, string?][];
   value: T | null;
   onPick: (id: T) => void;
+  /** inside a toolbar the name is only read out */
+  quiet?: boolean;
 }) {
   const name = useId();
   return (
-    <fieldset className="gb-pick">
-      <legend>{legend}</legend>
+    <fieldset className="gb-pick" data-quiet={quiet || undefined}>
+      <legend className={quiet ? "sr-only" : undefined}>{legend}</legend>
       <div className="gb-seg">
-        {options.map(([id, label]) => (
-          <label key={id}>
-            <input type="radio" name={name} value={id} checked={value === id} onChange={() => onPick(id)} />
+        {options.map(([id, label, full]) => (
+          <label key={id} title={full}>
+            <input type="radio" aria-label={full} name={name} value={id} checked={value === id} onChange={() => onPick(id)} />
             <span>{label}</span>
           </label>
         ))}
@@ -31,7 +35,7 @@ export function MarketPicker() {
   return <Picker<TickerId> legend="Market" options={Object.values(TICKERS).map((t) => [t.id, t.short])} value={ticker} onPick={setTicker} />;
 }
 
-export function DayPicker() {
+export function DayPicker({ quiet }: { quiet?: boolean }) {
   const { scenario, setScenario, imported } = useChain();
   return (
     <Picker<ScenarioId>
@@ -39,17 +43,20 @@ export function DayPicker() {
       options={Object.values(SCENARIOS).map((s) => [s.id, s.name])}
       value={imported ? null : scenario}
       onPick={setScenario}
+      quiet={quiet}
     />
   );
 }
 
-export function TimeLeftPicker() {
+const SHORT = { "0dte": "1D", weekly: "1W", monthly: "1M", quarterly: "1Q" };
+
+export function TimeLeftPicker({ quiet }: { quiet?: boolean }) {
   const { expiryFilter, setExpiryFilter } = useChain();
-  const options: [ExpiryFilter, string][] = [
-    ["all", "All"],
-    ...Object.entries(EXPIRY_META).map(([id, m]) => [id as ExpiryFilter, m.label] as [ExpiryFilter, string]),
+  const options: [ExpiryFilter, string, string?][] = [
+    ["all", "All", quiet ? "All Contracts" : undefined],
+    ...BUCKETS.map((id): [ExpiryFilter, string, string?] => (quiet ? [id, SHORT[id], `${EXPIRY_META[id].label} Left`] : [id, EXPIRY_META[id].label])),
   ];
-  return <Picker<ExpiryFilter> legend="Time Left" options={options} value={expiryFilter} onPick={setExpiryFilter} />;
+  return <Picker<ExpiryFilter> legend="Time Left" options={options} value={expiryFilter} onPick={setExpiryFilter} quiet={quiet} />;
 }
 
 export function BackToSample() {

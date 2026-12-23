@@ -14,15 +14,15 @@ export interface Candle {
   close: number;
 }
 
-/** Half-hour candles from 9:30 AM to 4:00 PM. */
-const PER_DAY = 13;
+/** 15-minute candles from 9:30 AM to 4:00 PM. */
+export const PER_DAY = 26;
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 /** Four full days, then the first hour of Friday. */
-export const HISTORY = 4 * PER_DAY + 2;
+export const HISTORY = 4 * PER_DAY + 4;
 /** Empty room to the right of the last candle, to the end of Friday. */
 export const AHEAD = 5 * PER_DAY - HISTORY;
 /** A played move is drawn as this many candles. */
-export const PLAYED = 10;
+export const PLAYED = 16;
 
 function random(seed: number): () => number {
   let a = seed >>> 0;
@@ -36,13 +36,13 @@ function random(seed: number): () => number {
 const seedOf = (s: string) => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
 
 /**
- * How much a half hour moves, where the week began, and how strongly it is
+ * How much one candle moves, where the week began, and how strongly it is
  * pulled back. The seed picks a week that reads well. */
 const WEEK: Record<ScenarioId, { size: number; from: number; pull: number; seed: number }> = {
-  baseline: { size: 0.36, from: -1.7, pull: 0.04, seed: 357 },
-  pin: { size: 0.17, from: 0.5, pull: 0.22, seed: 375 },
-  trend: { size: 0.5, from: 3.3, pull: 0.02, seed: 63 },
-  opex: { size: 0.28, from: -1.1, pull: 0.06, seed: 2 },
+  baseline: { size: 0.27, from: -1.7, pull: 0.02, seed: 184 },
+  pin: { size: 0.13, from: 0.5, pull: 0.12, seed: 3791 },
+  trend: { size: 0.36, from: 3.3, pull: 0.01, seed: 177 },
+  opex: { size: 0.21, from: -1.1, pull: 0.03, seed: 208 },
 };
 
 function walk(seed: string, scenario: ScenarioId): number[] {
@@ -96,13 +96,13 @@ export function movedCandles(steps: number[], perCandle: number): Candle[] {
   return out;
 }
 
-/** "Thu 11:30 AM", or "" past the end of the week. */
+/** "Thu 11:15 AM", or "" past the end of the week. */
 export function candleTime(i: number): string {
   const day = DAYS[Math.floor(i / PER_DAY)];
   if (i < 0 || !day) return "";
-  const minutes = 570 + (i % PER_DAY) * 30;
+  const minutes = 570 + (i % PER_DAY) * 15;
   const h = Math.floor(minutes / 60);
-  return `${day} ${h > 12 ? h - 12 : h}:${minutes % 60 === 0 ? "00" : "30"} ${h >= 12 ? "PM" : "AM"}`;
+  return `${day} ${h > 12 ? h - 12 : h}:${String(minutes % 60).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
 }
 
 /** Where each day begins, for the time axis. */

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { UploadSimple } from "@phosphor-icons/react";
+import { Star, UploadSimple } from "@phosphor-icons/react";
 import { useChain } from "./chain-provider";
 import { Field } from "./field";
 import { HeatPanel, type Pick } from "./heat-panel";
@@ -16,19 +16,21 @@ import { PullTable } from "./pull-table";
 import { Readout, twins } from "./readout";
 import { SourceNote } from "./source-note";
 import type { TickerId } from "@/lib/chain";
-import { weekSoFar } from "@/lib/candles";
+import { weekSoFar, type Candle } from "@/lib/candles";
 import { change, readDrawings, undo, type Drawing, type Range, type Sketch } from "@/lib/drawing";
 import { agreementText, frame, sharedLevels, verdict } from "@/lib/field";
 import { strongest, type MarketView } from "@/lib/heatmap";
 import { pctFrom } from "@/lib/levels";
+import { hourChange } from "@/lib/trail";
 
 const DRAWINGS = "gammaboard-drawings";
+const NONE: Candle[] = [];
 
 const startOn = (m: MarketView): Pick => ({ market: m.id, strike: strongest(m)?.strike ?? 0, column: "total" });
 
 /** The answer as the headline, then the price chart with the three gamma boards beside it. */
 export function Board() {
-  const { markets, current, imported, setTicker, intro, scenario, move } = useChain();
+  const { markets, current, imported, setTicker, intro, scenario, move, moved, rowsOf, expiryFilter } = useChain();
   const [picked, setPicked] = useState<Pick | null>(null);
   const [hovered, setHovered] = useState<Pick | null>(null);
   const [open, setOpen] = useState(false);
@@ -48,10 +50,15 @@ export function Board() {
   const active = known(hovered) !== null || known(picked) !== null;
 
   // The chart and the boards share one scale, so moving the chart moves them all.
-  const slow = current.profile.callWall;
-  const week = useMemo(
-    () => (imported ? [] : weekSoFar(current.id as TickerId, scenario, slow === null ? null : pctFrom(current.base, slow))),
-    [imported, current.id, current.base, scenario, slow]
+  const slow = markets.map((m) => m.profile.callWall).join();
+  const weeks = useMemo<Record<string, Candle[]>>(
+    () => (imported ? {} : Object.fromEntries(markets.map((m) => [m.id, weekSoFar(m.id as TickerId, scenario, m.profile.callWall === null ? null : pctFrom(m.base, m.profile.callWall))]))),
+    [imported, scenario, slow] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const week = weeks[current.id] ?? NONE;
+  const changes = useMemo(
+    () => Object.fromEntries(markets.map((m) => [m.id, hourChange(m, rowsOf[m.id], [...(weeks[m.id] ?? NONE), ...moved], expiryFilter)])),
+    [markets, rowsOf, weeks, moved, expiryFilter]
   );
   const [held, setHeld] = useState<Range | null>(null);
   useEffect(() => setHeld(null), [scenario, imported]);
@@ -106,6 +113,8 @@ export function Board() {
             <ul className="gb-legend-row">
               <li><Ramp sign="pos" /> <span>Slows<em> Moves</em></span></li>
               <li><Ramp sign="neg" /> <span>Speeds Up<em> Moves</em></span></li>
+              <li className="gb-hour"><b data-up>▲</b><b>▼</b> <span>Change in an Hour</span></li>
+              <li className="gb-hour"><Star size={13} weight="fill" aria-hidden /> <span>Strongest</span></li>
             </ul>
           </div>
           <div className="gb-desk">
@@ -117,20 +126,22 @@ export function Board() {
               onHover={(strike) => setHovered(strike === null ? null : { market: current.id, strike, column: "total" })}
               onPick={(strike) => setPicked({ market: current.id, strike, column: "total" })}
             />
+            <div className="gb-side">
             <Field
-              markets={markets} pick={shown} active={active} twins={twins(markets, shown, 0)}
+              markets={markets} changes={changes} pick={shown} active={active} twins={twins(markets, shown, 0)}
               onPick={setPicked} onHover={setHovered} onOpen={openMarket}
               y={y} onChart={current.id} onSwap={(id) => { setTicker(id as TickerId); setPicked(null); }}
               drawn={drawings.flatMap((d) => (d.tool === "level" ? [d.points[0].y] : []))}
             />
+            <Readout markets={markets} pick={shown} />
+            </div>
           </div>
-          <Readout markets={markets} pick={shown} />
         </div>
       )}
 
       <div className="gb-choices">
-        {!only && <DayPicker />}
-        <TimeLeftPicker />
+        {!only && <div className="gb-slim-day"><DayPicker /></div>}
+        {only && <><DayPicker /><TimeLeftPicker /></>}
         <div className="gb-data">
           <BackToSample />
           <button type="button" className="s-btn" onClick={() => setImportOpen(true)}>
@@ -153,7 +164,7 @@ export function Board() {
 function Ramp({ sign }: { sign: "pos" | "neg" }) {
   return (
     <span className="gb-ramp" aria-hidden="true">
-      {[1, 2, 3, 4, 5, 6, 7, 8].map((h) => <i key={h} className="gf-cell" data-sign={sign} data-heat={h} />)}
+      {[1, 2, 3, 4, 5, 6, 7, 8].map((h) => <i key={h} className="gf-heat" data-sign={sign} data-heat={h} />)}
     </span>
   );
 }
