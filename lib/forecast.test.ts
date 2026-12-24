@@ -28,7 +28,7 @@ describe("outlook", () => {
   });
   it("gives the June figures shown on the page", () => {
     const june = outlook(6);
-    expect([june.low, june.middle, june.high].map(about)).toEqual(["6,810", "7,760", "8,300"]);
+    expect([june.low, june.middle, june.high].map(about)).toEqual(["6,850", "7,810", "8,350"]);
   });
 });
 

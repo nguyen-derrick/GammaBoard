@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { ArrowUUpLeft, Hand, LineSegment, Minus, MinusCircle, PencilSimple, PlusCircle, Rectangle, Trash, X } from "@phosphor-icons/react";
 import { useChain } from "./chain-provider";
-import { AHEAD, candleTime, HISTORY, MORNING, timeMarks } from "@/lib/candles";
+import { AHEAD, candleTime, HISTORY, DAY, timeMarks } from "@/lib/candles";
 import { TICKERS } from "@/lib/chain";
 import { keepInside, shift, snap, worthKeeping, zoomRange, type Drawing, type Point, type Range, type Tool } from "@/lib/drawing";
 import { bands, place, REACH } from "@/lib/field";
@@ -27,11 +27,11 @@ const near = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v)
 
 /** Where the S&P 500 ended the day before. */
 const CLOSE = TICKERS.SPX.spot / (1 + TICKERS.SPX.day / 100);
-/** The highest and lowest minute so far, for their labels. */
+/** The highest and lowest candle so far, for their labels. */
 const ends = [
-  { name: "High", up: true, i: MORNING.reduce((b, c, i) => (c.high > MORNING[b].high ? i : b), 0) },
-  { name: "Low", up: false, i: MORNING.reduce((b, c, i) => (c.low < MORNING[b].low ? i : b), 0) },
-].map((e) => ({ ...e, price: TICKERS.SPX.spot * (1 + (e.up ? MORNING[e.i].high : MORNING[e.i].low) / 100) }));
+  { name: "High", up: true, i: DAY.reduce((b, c, i) => (c.high > DAY[b].high ? i : b), 0) },
+  { name: "Low", up: false, i: DAY.reduce((b, c, i) => (c.low < DAY[b].low ? i : b), 0) },
+].map((e) => ({ ...e, price: TICKERS.SPX.spot * (1 + (e.up ? DAY[e.i].high : DAY[e.i].low) / 100) }));
 
 interface Props {
   view: MarketView;
@@ -97,7 +97,7 @@ export function PriceChart({ view, y, setY, drawings, setDrawings, onUndo, lit, 
   const nearestStrike = (at: number) => view.heat.reduce((best, r) => (Math.abs(pct(r.strike) - at) < Math.abs(pct(best) - at) ? r.strike : best), view.heat[0].strike);
 
   const zoom = (factor: number, around = { x: plotW * 0.6, y: plotH / 2 }) => {
-    setX(keepInside(zoomRange(xs, atX(around.x), factor, 10, 65), ...ENDS));
+    setX(keepInside(zoomRange(xs, atX(around.x), factor, 10, ENDS[1] - ENDS[0]), ...ENDS));
     setY(keepInside(zoomRange(y, atY(around.y), factor, 0.4, 2 * REACH), -REACH, REACH));
   };
   const pan = (from: Range, fromY: Range | null, dx: number, dy: number) => {
@@ -315,6 +315,16 @@ export function PriceChart({ view, y, setY, drawings, setDrawings, onUndo, lit, 
   const half = (rows[1]?.height ?? 0) * plotH * 0.5;
   const nameY = spread(named.map((l) => (named.some((o) => o.y > l.y) || (named.length === 1 && l.y > 40) ? l.y - half - 9 : l.y + half + 11)), 19, 12, plotH - 12);
 
+  // Each name takes the side where it covers fewer candles. It goes by the whole day, so it holds still in a replay.
+  const nameX = nameY.map((ny) => {
+    const covers = (right: number) => DAY.filter((c, i) => {
+      const cx = px(i + 0.5);
+      return cx > right - NAME_W && cx < right && py(c.high) < ny + 9 && py(c.low) > ny - 9;
+    }).length;
+    const [left, right] = [NAME_W + 9, plotW - barRoom - 8];
+    return covers(left) < covers(right) ? left : right;
+  });
+
   const closeY = py(pct(CLOSE));
 
   const at = cross && !drag.current ? { i: Math.floor(atX(cross.x)), pct: atY(cross.y) } : null;
@@ -334,7 +344,7 @@ export function PriceChart({ view, y, setY, drawings, setDrawings, onUndo, lit, 
   });
 
   // Drawing labels take the first free spot, so they never sit on a level's name.
-  const used: [number, number, number, number][] = named.map((_, i) => [4, nameY[i] - 10, NAME_W + 4, nameY[i] + 10]);
+  const used: [number, number, number, number][] = named.map((_, i) => [nameX[i] - NAME_W, nameY[i] - 10, nameX[i], nameY[i] + 10]);
   const settle = (text: string, spots: [number, number][]) => {
     const wide = text.length * 7.6;
     const free = spots.find(([x, y]) => x - wide > 0 && x < plotW && y > 14 && y < plotH - 4 &&
@@ -393,7 +403,7 @@ export function PriceChart({ view, y, setY, drawings, setDrawings, onUndo, lit, 
         <h2>{view.name}</h2>
         <b className="num">{formatLevel(view.spot)}</b>
         <span className="num pc-move" data-dir={direction(today)}>{arrow(today)}{formatPct(today)}</span>
-        {candles.length <= HISTORY && <span className="num pc-time">{candleTime(candles.length - 1)}</span>}
+        {candles.length <= HISTORY && <span className="num pc-time">{candleTime(candles.length)}</span>}
         <div className="pc-zoom">
           <button type="button" onClick={() => zoom(1.25)} aria-label="Zoom Out"><MinusCircle size={20} aria-hidden /></button>
           <button type="button" onClick={() => zoom(0.8)} aria-label="Zoom In"><PlusCircle size={20} aria-hidden /></button>
@@ -402,7 +412,7 @@ export function PriceChart({ view, y, setY, drawings, setDrawings, onUndo, lit, 
       </div>
       <p className="pc-info num" data-tool={at ? undefined : tool}>
         {at ? (
-          <><b>{candleTime(readAt)}</b> Open {formatLevel(priceAt(read.open))} <i>High {formatLevel(priceAt(read.high))}</i> <i>Low {formatLevel(priceAt(read.low))}</i> Close {formatLevel(priceAt(read.close))} {arrow(change)}{formatPct(change)}</>
+          <><b>{readAt < HISTORY ? candleTime(readAt) : "Your Move"}</b> Open {formatLevel(priceAt(read.open))} <i>High {formatLevel(priceAt(read.high))}</i> <i>Low {formatLevel(priceAt(read.low))}</i> Close {formatLevel(priceAt(read.close))} {arrow(change)}{formatPct(change)}</>
         ) : tool !== "move" ? { line: "Drag to draw a line.", level: "Tap a price. It crosses all three boards.", box: "Drag to mark an area.", pen: "Draw freely on the chart." }[tool]
           : "Drag to move around, or pick a tool and draw."}
       </p>
@@ -451,12 +461,12 @@ export function PriceChart({ view, y, setY, drawings, setDrawings, onUndo, lit, 
               </>
             )}
             {ends.map(({ i, price, name, up }) => candles.length > i && (
-              <text key={name} className="pc-note" data-end="" x={near(px(i + 0.5) + (up ? -8 : 9), up ? NAME_W + 2 : 4, plotW - 60)} y={py(pct(price)) + (up ? -8 : 5)}>{name} {formatLevel(price)}</text>
+              <text key={name} className="pc-note" data-end="" textAnchor={px(i + 0.5) > plotW / 2 ? "end" : "start"} x={px(i + 0.5) > plotW / 2 ? near(px(i + 0.5) + (up ? 8 : -9), 90, plotW - 4) : near(px(i + 0.5) + (up ? -8 : 9), 4, plotW - 90)} y={py(pct(price)) + (up ? -8 : 5)}>{name} {formatLevel(price)}</text>
             ))}
             {litY !== null && <line className="pc-lit" x1={0} x2={plotW} y1={litY} y2={litY} />}
             <line className="pc-now" x1={0} x2={plotW} y1={priceY} y2={priceY} />
             {named.map((l, i) => (
-              <text key={l.kind} className="pc-name" data-kind={l.kind} x={9} y={nameY[i] + 5}>{l.name} {formatLevel(l.strike)}</text>
+              <text key={l.kind} className="pc-name" data-kind={l.kind} x={nameX[i]} y={nameY[i] + 5} textAnchor="end">{l.name} {formatLevel(l.strike)}</text>
             ))}
             {([["slow", callWall], ["speed", putWall]] as const).map(([kind, strike]) => {
               const b = rowOf(strike);
@@ -479,7 +489,7 @@ export function PriceChart({ view, y, setY, drawings, setDrawings, onUndo, lit, 
               <text x={plotW + 7} y={l.y + 4.5}>{formatLevel(l.strike)}</text>
             </g>
           ))}
-          {timeMarks.map((d) => {
+          {timeMarks.filter((_, i) => i % 2 === 0 || px(timeMarks[1].at) - px(timeMarks[0].at) > 46).map((d) => {
             const dx = px(d.at);
             return dx > -4 && dx < plotW - 26 && <text key={d.label} className="pc-tick" x={Math.max(0, dx) + 4} y={plotH + 17}>{d.label}</text>;
           })}

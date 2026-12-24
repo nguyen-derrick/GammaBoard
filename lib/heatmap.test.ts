@@ -76,18 +76,21 @@ describe("shared percent move", () => {
       for (const id of IDS) expect(pctFrom(view(id).base, view(id, pct).spot)).toBeCloseTo(pct, 2);
   });
   it("starts exactly on the real prices", () => {
-    expect(IDS.map((id) => view(id).spot)).toEqual([7334.2, 730.36, 672.73]);
+    expect(IDS.map((id) => view(id).spot)).toEqual([7378.44, 734.44, 677.26]);
     expect(movePrice(7334.2, 0)).toBe(7334.2);
   });
 });
 
 describe("rows on show", () => {
-  it("opens with both S&P 500 levels in view", () => {
-    const v = view("SPX");
-    const rows = visibleRows(v, 14);
-    expect(rows).toHaveLength(14);
-    expect(rows.map((r) => r.strike)).toEqual(expect.arrayContaining([7330, 7345]));
-    expect(strongest(v)?.strike).toBe(7330);
+  it("opens every close-up with both levels in view", () => {
+    // The same row counts as market-dialog.tsx.
+    for (const [id, count] of [["SPX", 22], ["SPY", 14], ["QQQ", 14]] as const) {
+      const v = view(id);
+      const rows = visibleRows(v, count);
+      expect(rows).toHaveLength(count);
+      expect(rows.map((r) => r.strike)).toEqual(expect.arrayContaining([v.profile.callWall, v.profile.putWall]));
+    }
+    expect(strongest(view("SPX"))?.strike).toBe(7330);
   });
   it("keeps the row count, the price and any level inside the window, always", () => {
     for (const id of IDS) for (const f of FILTERS) for (const pct of [-1.5, -0.6, 0, 0.6, 1.5]) for (const count of [11, 14, 22]) {
@@ -103,8 +106,8 @@ describe("rows on show", () => {
   });
   it("puts the price and tipping lines in price order", () => {
     const v = view("SPX");
-    const label = gridItems(visibleRows(v, 14), v.spot, 7342).map((i) => (i.kind === "strike" ? i.row.strike : i.kind));
-    expect(label.indexOf("price")).toBe(label.indexOf(7335) + 1);
+    const label = gridItems(visibleRows(v, 22), v.spot, 7342).map((i) => (i.kind === "strike" ? i.row.strike : i.kind));
+    expect(label.indexOf("price")).toBe(label.indexOf(7380) + 1);
     expect(label.indexOf("tip")).toBe(label.indexOf(7345) + 1);
   });
   it("still shows a tipping line when the point is out of view or missing", () => {
@@ -115,7 +118,7 @@ describe("rows on show", () => {
     expect(gridItems(rows, 7334, null).at(-1)).toEqual({ kind: "tip", where: "none" });
   });
   it("finds the matching level in another market", () => {
-    expect(sameDistance(view("SPY"), pctFrom(7334.2, 7355), 12)?.strike).toBe(732);
+    expect(sameDistance(view("SPY"), pctFrom(7378.44, 7355), 12)?.strike).toBe(732);
   });
 });
 

@@ -21,7 +21,7 @@ const WORDS: [string, string][] = [
 const LIMITS: [string, string][] = [
   ["It describes the size of moves, not the direction.", "The heatmaps say how a market may behave near a price, never where it goes next."],
   ["It relies on one common assumption.", "Calls are counted as slowing moves and puts as speeding them up. Public data does not reveal who holds which side."],
-  ["It opens on one real morning, with modelled contracts.", "Prices were read from a chart of December 23, 2026. The contracts are built to fit that morning’s pattern, and real option data can be loaded on the Price Levels page."],
+  ["It opens on one real day, with modelled contracts.", "Prices are from December 23, 2026, 9:30 AM to 4 PM. The contracts are built to fit the pattern that morning, and real option data can be loaded on the Price Levels page."],
   ["The forecast is a range, not a promise.", "It is built from six-month moves since 1990, scaled to the swings expected now. A rare event can land outside it."],
 ];
 

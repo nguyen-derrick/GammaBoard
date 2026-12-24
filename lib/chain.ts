@@ -1,10 +1,9 @@
 /**
- * The opening data: December 23, 2026 at 10:08 AM in New York.
+ * The opening data: December 23, 2026, at the 4 PM close in New York.
  *
- * Prices are the real ones from that minute. The contracts are modelled: the
- * STRENGTH tables say which prices stood out that morning, rounded to a scale
- * of 10, and modelChain works back to a set of option contracts that gives
- * that pattern. Full contract data is paywalled, so none of it is stored here.
+ * Prices are the real closes. The contracts are modelled: the STRENGTH tables
+ * say which prices stood out at 10:08 that morning, rounded to a scale of 10,
+ * and modelChain works back to a set of option contracts that gives that pattern. Full contract data is paywalled, so none of it is stored here.
  * Real data can be pasted in as CSV (see csv.ts). Tested in chain.test.ts.
  */
 
@@ -20,7 +19,10 @@ export interface TickerConfig {
   /** short label for the market picker */
   short: string;
   name: string;
+  /** the close */
   spot: number;
+  /** the price at 10:08 AM, when STRENGTH was read */
+  read: number;
   /** percent from the day before's close */
   day: number;
   strikeStep: number;
@@ -35,9 +37,9 @@ export interface TickerConfig {
 }
 
 export const TICKERS: Record<TickerId, TickerConfig> = {
-  SPX: { id: "SPX", short: "S&P 500", name: "S&P 500 Index", spot: 7334.2, day: 0.25, strikeStep: 5, round: 25, iv: 0.125, peak: 2.4e9, from: 7395 },
-  SPY: { id: "SPY", short: "SPY Fund", name: "SPDR S&P 500 ETF", spot: 730.36, day: 0.23, strikeStep: 1, round: 5, iv: 0.125, peak: 1.6e9, from: 742 },
-  QQQ: { id: "QQQ", short: "QQQ Fund", name: "Invesco QQQ Trust", spot: 672.73, day: 0.53, strikeStep: 1, round: 5, iv: 0.17, peak: 9e8, from: 685 },
+  SPX: { id: "SPX", short: "S&P 500", name: "S&P 500 Index", spot: 7378.44, read: 7334.2, day: 0.825, strikeStep: 5, round: 25, iv: 0.125, peak: 2.4e9, from: 7395 },
+  SPY: { id: "SPY", short: "SPY Fund", name: "SPDR S&P 500 ETF", spot: 734.44, read: 730.36, day: 0.788, strikeStep: 1, round: 5, iv: 0.125, peak: 1.6e9, from: 742 },
+  QQQ: { id: "QQQ", short: "QQQ Fund", name: "Invesco QQQ Trust", spot: 677.26, read: 672.73, day: 1.206, strikeStep: 1, round: 5, iv: 0.17, peak: 9e8, from: 685 },
 };
 
 /** Highest price first. Above zero slows moves, below zero speeds them up. */
@@ -70,15 +72,15 @@ function dice(seed: string): () => number {
   };
 }
 
-/** Contracts that add up to the day's pattern at the day's price. */
+/** Contracts that add up to the morning's pattern at the morning's price. They hold for the whole day. */
 export function modelChain(id: TickerId): { rows: ChainRow[]; spot: number; ticker: TickerConfig } {
   const ticker = TICKERS[id];
-  const { spot, strikeStep: step, round, iv, peak, from } = ticker;
+  const { spot, read, strikeStep: step, round, iv, peak, from } = ticker;
   const rand = dice(id);
   const rows: ChainRow[] = [];
-  const top = Math.floor((spot * (1 + SPAN / 100)) / step) * step;
-  for (let strike = top; strike >= spot * (1 - SPAN / 100); strike -= step) {
-    const away = ((strike - spot) / spot) * 100;
+  const top = Math.floor((read * (1 + SPAN / 100)) / step) * step;
+  for (let strike = top; strike >= read * (1 - SPAN / 100); strike -= step) {
+    const away = ((strike - read) / read) * 100;
     const known = STRENGTH[id][(from - strike) / step];
     // Further out there is no reading, so calls sit above and puts below, thinning with distance.
     const guess = Math.sign(away) * (strike % round === 0 ? 2.2 : 0.5) * (0.6 + rand() * 0.8) * Math.exp(-Math.abs(away) / 2);
@@ -91,7 +93,7 @@ export function modelChain(id: TickerId): { rows: ChainRow[]; spot: number; tick
     for (const { b, share: part } of buckets) {
       const { t, ivBump } = EXPIRY_META[b];
       const vol = iv + ivBump + Math.max(0, -away) * 0.004;
-      const perContract = bsGamma(spot, strike, vol, t) * 100 * spot * spot * 0.01;
+      const perContract = bsGamma(read, strike, vol, t) * 100 * read * read * 0.01;
       const net = (dollars * part) / whole / perContract;
       // Every price has buyers of both sides. The matching part cancels out.
       const both = Math.abs(net) * (0.25 + rand() * 0.4) + (peak * 0.004 * SPLIT[b]) / perContract;

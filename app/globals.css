@@ -381,7 +381,7 @@ details.gb-more > summary:hover { text-decoration: underline; }
   .gf-strike { padding-right: 3px; font-size: 13px; letter-spacing: -0.04em; }
   .gf-spot { left: -4px; right: 0; letter-spacing: -0.05em; }
   .gf-price { left: 8px; }
-  /* The clock takes the zoom buttons' place while the morning replays. */
+  /* The clock takes the zoom buttons' place while the day replays. */
   .pc[data-playing] .pc-zoom, .pc:not([data-playing]) .pc-time { display: none; }
 }
 

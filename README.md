@@ -4,16 +4,16 @@ A price chart to draw on, with three gamma heatmaps beside it on the same scale 
 
 **Live:** https://gammaboard.vercel.app
 
-It opens on the morning of December 23, 2026 in the S&P 500, SPY and QQQ. Prices are real, contracts are modelled. It is for learning, not financial advice.
+It opens on the full trading day of December 23, 2026 in the S&P 500, SPY and QQQ. Prices are real, contracts are modelled. It is for learning, not financial advice.
 
 ## What It Does
 
-- **Price Chart** (home): S&P 500 candles, one a minute from 9:30 to 10:08 AM, with the Call Wall, Put Wall, high, low and yesterday’s close labelled. Drag to pan, pinch or use the buttons to zoom.
+- **Price Chart** (home): S&P 500 candles, one every five minutes from 9:30 AM to 4 PM, with the Call Wall, Put Wall, high, low and yesterday’s close labelled. Drag to pan, pinch or use the buttons to zoom.
 - **2027 Forecast**: past months, then a middle path and a likely range for January to June 2027. Drag the target price to see the odds of ending above or below it, or change the expected swings.
 - **Drawing Tools**: Line, Level, Box and Draw, with move, delete and undo. A drawn level snaps to the marked levels and crosses all three boards. Drawings are saved in the browser.
 - **Three Boards**: the S&P 500, SPY and QQQ on the chart's own scale, in percent from the starting price. Blue is where calls lead, which tends to slow moves. Orange is where puts lead, which may speed them up.
 - **Agreement**: when a level sits at the same distance in all three markets, a band joins it across the page.
-- **Replay the Morning** plays the candles again, minute by minute, while all three boards recalculate.
+- **Replay the Day** plays the candles again in about eight seconds, while all three boards recalculate. All three markets follow the S&P 500’s percent move during a replay, and end on their own real closes.
 - **One price line** crosses all three markets. Drag it or use the arrow keys to see what a different price would do.
 - **Any cell** explains itself in one sentence, with its pull, its distance from the price and its open contracts, and lights up its match in the other markets.
 - **Any market opens up close**, with every column, a price ladder and its three main levels.
@@ -30,7 +30,7 @@ It opens on the morning of December 23, 2026 in the S&P 500, SPY and QQQ. Prices
 
 ## How the Numbers Work
 
-The formulas are in [lib/gex.ts](lib/gex.ts), written from scratch. The shared scale, colours and agreement check are in [lib/field.ts](lib/field.ts). The morning's candles are in [lib/candles.ts](lib/candles.ts) and the drawing logic is in [lib/drawing.ts](lib/drawing.ts). The chart is plain SVG, with no charting library.
+The formulas are in [lib/gex.ts](lib/gex.ts), written from scratch. The shared scale, colours and agreement check are in [lib/field.ts](lib/field.ts). The day's candles are in [lib/candles.ts](lib/candles.ts) and the drawing logic is in [lib/drawing.ts](lib/drawing.ts). The chart is plain SVG, with no charting library.
 
 The Call Wall and Put Wall are set at the starting price and hold still while the price moves.
 
@@ -60,7 +60,7 @@ The method is in [lib/forecast.ts](lib/forecast.ts). It gives a range, not a pre
 
 1. For every month since January 1990, measure how far the S&P 500 moved over the next one to six months.
 2. Divide each move by the swing the VIX expected at the time, so calm and nervous years can be compared.
-3. Turn those moves back into prices with today’s price (7,334) and the last VIX close on file (17, from December 21, 2026).
+3. Turn those moves back into prices with the day’s close (7,378) and the last VIX close on file (17, from December 21, 2026).
 
 The likely range holds the middle 80% of those past moves, and the middle path is their halfway point.
 
@@ -71,9 +71,9 @@ The likely range holds the middle 80% of those past moves, and the middle path i
 ## Data
 
 - **Monthly history** in [lib/history.ts](lib/history.ts) comes from Robert Shiller’s S&P 500 data ([public domain copy](https://github.com/datasets/s-and-p-500)) and Cboe’s VIX closes ([copy](https://github.com/datasets/finance-vix)).
-- **Yesterday’s close** is worked out from the price and its change that morning.
-- **Prices** are from December 23, 2026 at 10:08 AM in New York. The minute candles were read from a chart, so they are close, not exact.
-- **Contracts** are modelled in [lib/chain.ts](lib/chain.ts). It takes how strongly each price stood out that morning, rounded to a scale of 10, and works back to option contracts that give that pattern. Dollar amounts and contract counts are GammaBoard's own estimates.
+- **Yesterday’s close** is worked out from the close and its change that day.
+- **Prices** are the closes of December 23, 2026. The candles are Yahoo Finance’s one-minute prices, joined into five-minute ones.
+- **Contracts** are modelled in [lib/chain.ts](lib/chain.ts). It takes how strongly each price stood out at 10:08 that morning, rounded to a scale of 10, and works back to option contracts that give that pattern. Dollar amounts and contract counts are GammaBoard's own estimates.
 
 To load your own, use a CSV with `strike`, `type` and `open_interest`. `expiry` (`0dte`, `weekly`, `monthly`, `quarterly` or a number of days) and `iv` are optional.
 

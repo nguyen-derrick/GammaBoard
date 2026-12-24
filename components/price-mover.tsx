@@ -5,7 +5,7 @@ import { ArrowCounterClockwise, Play, Stop } from "@phosphor-icons/react";
 import { useChain } from "./chain-provider";
 import { formatPct } from "@/lib/levels";
 
-/** Drag the price, or press play to see the morning again. */
+/** Drag the price, or press play to see the day again. */
 export function PriceMover({ label }: { label?: string }) {
   const { move, setMove, markets, reach, imported } = useChain();
   const id = useId();
@@ -32,7 +32,7 @@ export function PriceMover({ label }: { label?: string }) {
   );
 }
 
-/** Replays the morning, stops it, or puts a moved price back. */
+/** Replays the day, stops it, or puts a moved price back. */
 export function PlayButton() {
   const { move, setMove, playing, replay, stop, imported } = useChain();
   if (playing) return (
@@ -47,7 +47,7 @@ export function PlayButton() {
   );
   return (
     <button type="button" className="s-btn s-btn-main" onClick={replay}>
-      <Play size={17} weight="fill" aria-hidden /> Replay the Morning
+      <Play size={17} weight="fill" aria-hidden /> Replay the Day
     </button>
   );
 }
