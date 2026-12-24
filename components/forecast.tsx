@@ -4,7 +4,7 @@ import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "
 import { DotsSixVertical } from "@phosphor-icons/react";
 import { Pct } from "./pct";
 import { useWidth } from "./use-width";
-import { about, chanceAbove, CHECKED, MONTHS, outlook, pastMonths, TODAY, VIX_NOW } from "@/lib/forecast";
+import { about, chanceAbove, EXPIRIES, outlook, PAST, pastMonths, START_LABEL, target as targetOf, TODAY, VIX_NOW } from "@/lib/forecast";
 import { formatLevel, formatPct, niceTicks, pctFrom } from "@/lib/levels";
 
 const AXIS = 66;
@@ -13,13 +13,18 @@ const BOTTOM = 46;
 /** The same on every screen, so nothing moves while the page loads. */
 const H = 370;
 const RANGES: [number, string][] = [[6, "6 Months"], [12, "1 Year"], [24, "2 Years"]];
+/** How often to name a month, so quarters and years always line up. */
+const EVERY = [1, 2, 3, 6, 12];
+const YEARS = [2027, 2028];
+const COUNT = EXPIRIES.length;
 const near = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-/** Past months, then the spread of prices up to June 2027, with a target price to drag. */
+/** Past months, then the spread of prices on every monthly expiry through 2028, with a price to drag. */
 export function Forecast() {
   const [ref, W] = useWidth(1080);
-  const [target, setTarget] = useState(8000);
-  const [month, setMonth] = useState(6);
+  const [target, setTarget] = useState(7500);
+  /** which expiry is chosen, counting from 1 */
+  const [month, setMonth] = useState(1);
   const [vix, setVix] = useState(VIX_NOW);
   const [back, setBack] = useState(12);
   const drag = useRef<{ y: number; target: number } | null>(null);
@@ -28,10 +33,11 @@ export function Forecast() {
   const plotW = W - AXIS;
   const plotH = H - TOP - BOTTOM;
   const past = pastMonths(back - 1);
-  const ahead = [0, 1, 2, 3, 4, 5, 6].map((m) => outlook(m, vix));
-  const june = ahead[6];
+  const ahead = [0, ...EXPIRIES.map((e) => e.months)].map((m) => outlook(m, vix));
+  const end = ahead[COUNT];
+  const day = EXPIRIES[month - 1];
   const now = past.length;
-  const slot = plotW / (now + 7);
+  const slot = plotW / (now + COUNT + 1);
   const x = (i: number) => (i + 0.5) * slot;
 
   const lows = [...past.map((p) => p.price), ...ahead.map((o) => o.low)];
@@ -45,9 +51,8 @@ export function Forecast() {
   const markY = y(mark);
 
   const chosen = ahead[month];
-  const up = Math.round(chanceAbove(mark, month, vix) * 100);
+  const up = Math.round(chanceAbove(mark, day.months, vix) * 100);
   const odds = (n: number) => (n <= 1 ? "Under 2%" : n >= 99 ? "Over 98%" : `${n}%`);
-  const name = MONTHS[month - 1];
 
   const fan = (top: "high" | "innerHigh", bottom: "low" | "innerLow") =>
     `M${ahead.map((o, m) => `${x(now + m)} ${y(o[top])}`).join("L")}L${ahead.map((o, m) => `${x(now + m)} ${y(o[bottom])}`).reverse().join("L")}Z`;
@@ -63,6 +68,9 @@ export function Forecast() {
     return [{ i, price: p.price, above }];
   });
 
+  // Just after today, the chosen numbers sit to the right, clear of the past.
+  const early = x(now + month) - x(now) < 60;
+  const chosenAt = { x: early ? x(now + month) + 9 : near(x(now + month), 0, plotW - 20), textAnchor: early ? "start" : "middle" } as const;
   // On small screens, numbers beside today lean left to leave room for the forecast.
   const byNow = (i: number) => !roomy && x(now) - x(i) < 48;
 
@@ -88,13 +96,18 @@ export function Forecast() {
   return (
     <section className="s-card fc" aria-labelledby={id}>
       <div className="fc-head">
-        <h2 id={id}>Where It Could Head by June 2027</h2>
+        <h2 id={id}>Where It Could Head Through 2028</h2>
         <p>
-          The middle path ends June near {about(june.middle)}, with a likely range of {about(june.low)} to {about(june.high)}. In {CHECKED.checks} checks on past years, the price landed inside that range {CHECKED.inside}% of the time.
+          Each month, a big batch of calls and puts runs out on one day, called expiry or OpEx. That can free the price to turn, so traders watch it as a pivot. Pick a date to see its estimate, starting from {formatLevel(TODAY)} on {START_LABEL}.
         </p>
       </div>
 
-      <div className="fc-odds" role="img" aria-label={`In ${name} 2027: ${odds(100 - up)} chance below ${formatLevel(mark)}, good for puts, and ${odds(up)} chance above, good for calls.`}>
+      <div className="fc-day">
+        <h3>{day.long}{day.quarterly && <em>Quarterly</em>}</h3>
+        <p>Target near <b className="num">{formatLevel(targetOf(chosen))}</b>, with a likely range of <b className="num">{about(chosen.low)}</b> to <b className="num">{about(chosen.high)}</b>.</p>
+      </div>
+
+      <div className="fc-odds" role="img" aria-label={`On ${day.long}: ${odds(100 - up)} chance below ${formatLevel(mark)}, good for puts, and ${odds(up)} chance above, good for calls.`}>
         <div className="fc-bar">
           <i data-side="puts" style={{ flexGrow: near(100 - up, 3, 97) }} />
           <i data-side="calls" style={{ flexGrow: near(up, 3, 97) }} />
@@ -104,7 +117,7 @@ export function Forecast() {
       </div>
 
       <div className="fc-chart" ref={ref} style={{ height: H }}>
-        <svg width={W} height={H} role="img" aria-label={`S&P 500 by month: ${formatLevel(past[0].price)} in ${past[0].label} ${past[0].year}, ${formatLevel(TODAY)} today, and about ${about(june.middle)} in June 2027, between ${about(june.low)} and ${about(june.high)}.`}>
+        <svg width={W} height={H} role="img" aria-label={`S&P 500 by month: ${formatLevel(past[0].price)} in ${past[0].label} ${past[0].year}, ${formatLevel(TODAY)} today, and near ${formatLevel(targetOf(end))} in December 2028, between ${about(end.low)} and ${about(end.high)}.`}>
           <clipPath id="fc-up"><rect width={plotW} height={Math.max(0, markY)} /></clipPath>
           <clipPath id="fc-down"><rect y={markY} width={plotW} height={Math.max(0, H - markY)} /></clipPath>
           {niceTicks(lo, hi, 6).map((t) => (
@@ -127,16 +140,17 @@ export function Forecast() {
           {labelled.map(({ i, price, above }) => <text key={i} className="fc-num" x={near(x(i), 18, plotW) + (byNow(i) ? 5 : 0)} y={y(price) + (above ? -11 : 21)} textAnchor={byNow(i) ? "end" : "middle"}>{formatLevel(price)}</text>)}
           <circle className="fc-now" cx={x(now)} cy={y(TODAY)} r={6} />
           <text className="fc-num" data-now="" x={x(now) - (roomy ? 0 : slot < 14 ? 11 : -7)} y={y(TODAY) + 27} textAnchor={roomy ? "middle" : "end"}>{formatLevel(TODAY)}</text>
-          {ahead.slice(1).map((o, k) => (
-            <g key={k}>
-              <circle className="fc-dot" data-ahead="" cx={x(now + k + 1)} cy={y(o.middle)} r={month === k + 1 ? 6 : 4} />
-              {(roomy || month === k + 1) && <text className="fc-num" x={near(x(now + k + 1), 0, plotW - 20)} y={y(o.middle) - 12} textAnchor="middle">{about(o.middle)}</text>}
-            </g>
-          ))}
-          <text className="fc-num" x={near(x(now + month), 0, plotW - 20)} y={y(chosen.high) - 8} textAnchor="middle">{about(chosen.high)}</text>
-          <text className="fc-num" x={near(x(now + month), 0, plotW - 20)} y={y(chosen.low) + 18} textAnchor="middle">{about(chosen.low)}</text>
-          {[...past, { label: "Dec", year: 2026 }, ...MONTHS.map((m) => ({ label: m.slice(0, 3), year: 2027 }))].map((m, i) => {
-            const every = Math.ceil(34 / slot);
+          {ahead.slice(1).map((o, k) => {
+            const on = month === k + 1;
+            return (on || slot >= 20 || EXPIRIES[k].quarterly) && (
+              <circle key={k} className="fc-dot" data-ahead="" data-big={EXPIRIES[k].quarterly || undefined} cx={x(now + k + 1)} cy={y(o.middle)} r={on ? 6 : 4} />
+            );
+          })}
+          {y(chosen.middle) - y(chosen.high) > 26 && <text className="fc-num" {...chosenAt} y={y(chosen.middle) - 12}>{formatLevel(targetOf(chosen))}</text>}
+          <text className="fc-num" {...chosenAt} y={y(chosen.high) - 8}>{about(chosen.high)}</text>
+          <text className="fc-num" {...chosenAt} y={y(chosen.low) + 18}>{about(chosen.low)}</text>
+          {[...past, { label: "Dec", year: 2026 }, ...EXPIRIES.map((e) => ({ label: e.short.slice(0, 3), year: e.year }))].map((m, i) => {
+            const every = EVERY.find((n) => n * slot >= 34) ?? 12;
             const show = (i - now) % every === 0;
             const newYear = i === 0 || m.label === "Jan";
             return (
@@ -146,7 +160,7 @@ export function Forecast() {
               </g>
             );
           })}
-          {MONTHS.map((m, k) => <rect key={m} className="fc-tap" x={x(now + k + 1) - slot / 2} width={slot} y={0} height={H} onClick={() => setMonth(k + 1)} />)}
+          {EXPIRIES.map((e, k) => <rect key={e.iso} className="fc-tap" x={x(now + k + 1) - slot / 2} width={slot} y={0} height={H} onClick={() => setMonth(k + 1)} />)}
         </svg>
         <button
           type="button" role="slider" className="fc-knob num" style={{ top: markY }} {...hold} onKeyDown={onKey}
@@ -156,14 +170,25 @@ export function Forecast() {
         </button>
       </div>
 
-      <div className="fc-months" role="group" aria-label="Month">
-        {MONTHS.map((m, k) => {
+      <fieldset className="gb-pick fc-years">
+        <legend>Expiry Dates</legend>
+        <div className="gb-seg">
+          {YEARS.map((year) => (
+            <label key={year}>
+              <input type="radio" name={`${id}y`} checked={day.year === year} onChange={() => setMonth(month + (year - day.year) * 12)} />
+              <span>{year}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="fc-months" role="group" aria-label={`Expiry Dates in ${day.year}`}>
+        {EXPIRIES.map((e, k) => {
           const o = ahead[k + 1];
-          return (
-            <button key={m} type="button" aria-pressed={month === k + 1} onClick={() => setMonth(k + 1)}>
-              <span>{m}</span>
-              <b className="num">{about(o.middle)}</b>
-              <Pct price={TODAY} level={o.middle} color="currentColor" />
+          return e.year === day.year && (
+            <button key={e.iso} type="button" aria-pressed={month === k + 1} data-big={e.quarterly || undefined} onClick={() => setMonth(k + 1)}>
+              <span>{e.short}</span>
+              <b className="num">{formatLevel(targetOf(o))}</b>
+              <Pct price={TODAY} level={targetOf(o)} color="currentColor" />
               <small className="num">{about(o.low)} to {about(o.high)}</small>
             </button>
           );
@@ -177,7 +202,7 @@ export function Forecast() {
               <label htmlFor={`${id}v`}>Expected Swings (VIX)</label>
               <output htmlFor={`${id}v`} className="num">{vix}{vix === VIX_NOW && ", Latest"}</output>
             </div>
-            <input id={`${id}v`} type="range" min={10} max={45} value={vix} onChange={(e) => setVix(Number(e.target.value))} aria-valuetext={`${vix}. June range ${formatPct(pctFrom(TODAY, june.low))} to ${formatPct(pctFrom(TODAY, june.high))}`} />
+            <input id={`${id}v`} type="range" min={10} max={45} value={vix} onChange={(e) => setVix(Number(e.target.value))} aria-valuetext={`${vix}. Range on ${day.short}: ${formatPct(pctFrom(TODAY, chosen.low))} to ${formatPct(pctFrom(TODAY, chosen.high))}`} />
           </div>
         </div>
         <fieldset className="gb-pick">
@@ -191,6 +216,15 @@ export function Forecast() {
             ))}
           </div>
         </fieldset>
+      </div>
+
+      <div className="fc-sure">
+        <h3>How Sure Is This?</h3>
+        <ul>
+          <li><b>Targets are estimates.</b> Each is the round price nearest the middle path, where contracts tend to gather. They are not read from real contracts.</li>
+          <li><b>Ranges held up in the past.</b> About {PAST.range} in 10 prices landed inside, and nearer {PAST.monthOut} in 10 for a single day one month out. Past one year there is less history to check against.</li>
+          <li><b>A pivot is a day to watch, not a signal.</b> The price turned after {PAST.turned}% of {PAST.expiries} expiries since 1990, against {PAST.otherWeeks}% in other weeks. That is close to chance.</li>
+        </ul>
       </div>
     </section>
   );

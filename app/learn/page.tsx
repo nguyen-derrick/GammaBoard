@@ -15,6 +15,7 @@ const WORDS: [string, string][] = [
   ["Put Wall", "Where puts outweigh calls the most. Moves may speed up here."],
   ["Tipping Point", "Where the total pull switches sides. Also called the gamma flip."],
   ["Pull", "Trading for each 1% move. Also called gamma exposure, or GEX."],
+  ["Expiry", "The day a batch of options runs out, usually the third Friday of the month. Also called OpEx."],
   ["VIX", "The size of swings that option prices expect over a year."],
 ];
 
@@ -22,7 +23,7 @@ const LIMITS: [string, string][] = [
   ["It describes the size of moves, not the direction.", "The heatmaps say how a market may behave near a price, never where it goes next."],
   ["It relies on one common assumption.", "Calls are counted as slowing moves and puts as speeding them up. Public data does not reveal who holds which side."],
   ["It opens on one real day, with modelled contracts.", "Prices are from December 23, 2026, 9:30 AM to 4 PM. The contracts are built to fit the pattern that morning, and real option data can be loaded on the Price Levels page."],
-  ["The forecast is a range, not a promise.", "It is built from six-month moves since 1990, scaled to the swings expected now. A rare event can land outside it."],
+  ["The forecast is a range, not a promise.", "It is built from past moves since 1990, up to two years long, scaled to the swings expected now. A rare event can land outside it."],
 ];
 
 export default function LearnPage() {
