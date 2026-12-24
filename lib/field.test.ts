@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MORNING } from "./candles";
+import { DAY } from "./candles";
 import { modelChain, TICKERS, type TickerId } from "./chain";
 import { agreementText, bands, frame, heatStep, labelStep, peak, place, sharedLevels } from "./field";
 import { buildView } from "./heatmap";
@@ -30,15 +30,15 @@ describe("bands", () => {
     expect(place(1.5, wide)).toBe(0);
     expect(bands(views()[1], { lo: -0.3, hi: 0.3 }).length).toBeLessThan(7);
   });
-  it("open on a view that holds the whole morning and every marked level", () => {
-    const y = frame(views(), MORNING);
+  it("open on a view that holds the whole day and every marked level", () => {
+    const y = frame(views(), DAY);
     for (const v of views())
       for (const level of [v.profile.callWall, v.profile.putWall]) {
         const top = place(((level as number) / v.base - 1) * 100, y);
         expect(top).toBeGreaterThan(0);
         expect(top).toBeLessThan(1);
       }
-    for (const c of MORNING) {
+    for (const c of DAY) {
       expect(place(c.high, y)).toBeGreaterThan(0);
       expect(place(c.low, y)).toBeLessThan(1);
     }
@@ -74,7 +74,10 @@ describe("agreement", () => {
   });
   it("holds still through the whole replay and any drag", () => {
     const start = [sharedLevels(views()), agreementText(views())];
-    for (const m of [-1.5, -0.7, ...MORNING.map((c) => c.close), 0.7, 1.5]) expect([sharedLevels(views(m)), agreementText(views(m))]).toEqual(start);
+    for (const m of [-1.5, -0.7, ...DAY.map((c) => c.close), 0.7, 1.5]) {
+      const v = views(m);
+      expect([sharedLevels(v), agreementText(v)]).toEqual(start);
+    }
   });
   it("says so when the markets disagree", () => {
     const [a, b, c] = views();

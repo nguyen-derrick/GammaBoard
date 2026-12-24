@@ -4,13 +4,16 @@ import { buildProfile } from "./gex";
 
 const IDS = Object.keys(TICKERS) as TickerId[];
 const open = (id: TickerId) => {
-  const { rows, spot } = modelChain(id);
-  return buildProfile(rows, spot);
+  return buildProfile(modelChain(id).rows, TICKERS[id].read);
 };
 
 describe("the modelled contracts", () => {
-  it("open on the real prices from December 23, 2026", () => {
-    expect(IDS.map((id) => TICKERS[id].spot)).toEqual([7334.2, 730.36, 672.73]);
+  it("open on the real closes of December 23, 2026", () => {
+    expect(IDS.map((id) => TICKERS[id].spot)).toEqual([7378.44, 734.44, 677.26]);
+  });
+  it("keep the same strongest levels at the close", () => {
+    const atClose = (id: TickerId) => buildProfile(modelChain(id).rows, TICKERS[id].spot);
+    expect(IDS.map((id) => [atClose(id).callWall, atClose(id).putWall])).toEqual([[7330, 7345], [731, 729], [674, 671]]);
   });
   it("put the strongest levels where they stood out that morning", () => {
     expect(IDS.map((id) => [open(id).callWall, open(id).putWall])).toEqual([[7330, 7345], [731, 729], [674, 671]]);

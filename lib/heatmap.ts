@@ -80,7 +80,7 @@ export function buildView(
   const { rows, ...rest } = market;
   const spot = movePrice(market.base, pct);
   const kept = filter === "all" ? rows : rows.filter((r) => r.expiry === filter);
-  return { ...rest, spot, profile: { ...buildProfile(kept, spot), ...startLevels(kept, market.base) }, heat: buildHeat(rows, spot, filter) };
+  return { ...rest, spot, profile: { ...buildProfile(kept, spot), ...levelsOnce(rows, kept, market.base, filter) }, heat: buildHeat(rows, spot, filter) };
 }
 
 /** A level weaker than this share of the strongest one is too faint to mark. */
@@ -97,6 +97,17 @@ export function startLevels(rows: ChainRow[], base: number): Pick<GexProfile, "c
   const max = Math.max(size(callWall), size(putWall));
   const keep = (strike: number | null) => (size(strike) >= max * FAINT ? strike : null);
   return { callWall: keep(callWall), putWall: keep(putWall), flip };
+}
+
+/** The fixed levels never change during a replay, so each set is worked out once. */
+const known = new WeakMap<ChainRow[], Map<string, ReturnType<typeof startLevels>>>();
+function levelsOnce(rows: ChainRow[], kept: ChainRow[], base: number, filter: ExpiryFilter) {
+  const sets = known.get(rows) ?? new Map<string, ReturnType<typeof startLevels>>();
+  known.set(rows, sets);
+  const key = `${filter} ${base}`;
+  const levels = sets.get(key) ?? startLevels(kept, base);
+  sets.set(key, levels);
+  return levels;
 }
 
 /** The strike with the biggest total pull, in either direction. */

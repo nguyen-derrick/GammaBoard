@@ -1,19 +1,19 @@
 # GammaBoard
 
-A price chart to draw on, with three gamma heatmaps beside it on the same scale and a forecast to June 2027. It marks where calls and puts pull the market, in plain language. Built by [Derrick Nguyen](https://derricknguyen.vercel.app/).
+A price chart to draw on, with three gamma heatmaps beside it on the same scale and a forecast through 2028. It marks where calls and puts pull the market, in plain language. Built by [Derrick Nguyen](https://derricknguyen.vercel.app/).
 
 **Live:** https://gammaboard.vercel.app
 
-It opens on the morning of December 23, 2026 in the S&P 500, SPY and QQQ. Prices are real, contracts are modelled. It is for learning, not financial advice.
+It opens on the full trading day of December 23, 2026 in the S&P 500, SPY and QQQ. Prices are real, contracts are modelled. It is for learning, not financial advice.
 
 ## What It Does
 
-- **Price Chart** (home): S&P 500 candles, one a minute from 9:30 to 10:08 AM, with the Call Wall, Put Wall, high, low and yesterday’s close labelled. Drag to pan, pinch or use the buttons to zoom.
-- **2027 Forecast**: past months, then a middle path and a likely range for January to June 2027. Drag the target price to see the odds of ending above or below it, or change the expected swings.
+- **Price Chart** (home): S&P 500 candles, one every five minutes from 9:30 AM to 4 PM, with the Call Wall, Put Wall, high, low and yesterday’s close labelled. Drag to pan, pinch or use the buttons to zoom.
+- **Forecast Through 2028**: an estimate for each monthly options expiry (OpEx) from January 15, 2027 to December 15, 2028: a target, a likely range and the odds of ending above or below any price. Drag the price or change the expected swings.
 - **Drawing Tools**: Line, Level, Box and Draw, with move, delete and undo. A drawn level snaps to the marked levels and crosses all three boards. Drawings are saved in the browser.
 - **Three Boards**: the S&P 500, SPY and QQQ on the chart's own scale, in percent from the starting price. Blue is where calls lead, which tends to slow moves. Orange is where puts lead, which may speed them up.
 - **Agreement**: when a level sits at the same distance in all three markets, a band joins it across the page.
-- **Replay the Morning** plays the candles again, minute by minute, while all three boards recalculate.
+- **Replay the Day** plays the candles again in about eight seconds, while all three boards recalculate. All three markets follow the S&P 500’s percent move during a replay, and end on their own real closes.
 - **One price line** crosses all three markets. Drag it or use the arrow keys to see what a different price would do.
 - **Any cell** explains itself in one sentence, with its pull, its distance from the price and its open contracts, and lights up its match in the other markets.
 - **Any market opens up close**, with every column, a price ladder and its three main levels.
@@ -30,7 +30,7 @@ It opens on the morning of December 23, 2026 in the S&P 500, SPY and QQQ. Prices
 
 ## How the Numbers Work
 
-The formulas are in [lib/gex.ts](lib/gex.ts), written from scratch. The shared scale, colours and agreement check are in [lib/field.ts](lib/field.ts). The morning's candles are in [lib/candles.ts](lib/candles.ts) and the drawing logic is in [lib/drawing.ts](lib/drawing.ts). The chart is plain SVG, with no charting library.
+The formulas are in [lib/gex.ts](lib/gex.ts), written from scratch. The shared scale, colours and agreement check are in [lib/field.ts](lib/field.ts). The day's candles are in [lib/candles.ts](lib/candles.ts) and the drawing logic is in [lib/drawing.ts](lib/drawing.ts). The chart is plain SVG, with no charting library.
 
 The Call Wall and Put Wall are set at the starting price and hold still while the price moves.
 
@@ -58,22 +58,26 @@ The Running Total page also marks where the simple sum crosses zero. That is a q
 
 The method is in [lib/forecast.ts](lib/forecast.ts). It gives a range, not a prediction.
 
-1. For every month since January 1990, measure how far the S&P 500 moved over the next one to six months.
+1. For every month since January 1990, measure how far the S&P 500 moved over the next one to 24 months.
 2. Divide each move by the swing the VIX expected at the time, so calm and nervous years can be compared.
-3. Turn those moves back into prices with today’s price (7,334) and the last VIX close on file (17, from December 21, 2026).
+3. Turn those moves back into prices with the December 24, 2026 close (7,430.93) and that day’s VIX (14.82, rounded to 15). Dates between two whole months mix the two nearest.
+4. **Expiry dates** come from [lib/expiry.ts](lib/expiry.ts): the third Friday, or the Thursday before when the market is closed. That happens once here, on June 17, 2027, because of Juneteenth.
+5. **The target** is the round 100 nearest the middle path, since contracts tend to gather at round prices. It is an estimate, not a reading of real contracts.
 
 The likely range holds the middle 80% of those past moves, and the middle path is their halfway point.
 
-**Tested on the past:** for each month from 2000 on, the range was rebuilt with only the data known at the time. Over 317 checks, the price six months later landed inside it 79% of the time. The windows overlap, so they are not 317 independent tests. The check runs with `npm test`.
+**Tested on the past:** for each month from 2000 on, the range was rebuilt with only the data known at the time. The price landed inside it 79% of the time six months and a year later, and 81% two years later. The windows overlap, and only about 13 two-year ones are separate, so the longer results are weaker evidence. The checks run with `npm test`.
 
-**Limits:** the history is monthly averages, while the starting price is a single moment. Events with no match since 1990 can land outside the range.
+**Expiry as a pivot:** on daily closes from January 1990 to December 2026, the five trading days after a monthly expiry went the other way from the five before 53% of the time (443 expiries), against 51% in other weeks (1,484). That gap is small enough to be chance (p = 0.4), so the page calls these dates to watch, not signals.
+
+**Limits:** the history is monthly averages, while the starting price and the expiry dates are single days. Measured on single days, one month out landed inside about 70% of the time. Events with no match since 1990 can land outside the range.
 
 ## Data
 
 - **Monthly history** in [lib/history.ts](lib/history.ts) comes from Robert Shiller’s S&P 500 data ([public domain copy](https://github.com/datasets/s-and-p-500)) and Cboe’s VIX closes ([copy](https://github.com/datasets/finance-vix)).
-- **Yesterday’s close** is worked out from the price and its change that morning.
-- **Prices** are from December 23, 2026 at 10:08 AM in New York. The minute candles were read from a chart, so they are close, not exact.
-- **Contracts** are modelled in [lib/chain.ts](lib/chain.ts). It takes how strongly each price stood out that morning, rounded to a scale of 10, and works back to option contracts that give that pattern. Dollar amounts and contract counts are GammaBoard's own estimates.
+- **Yesterday’s close** is worked out from the close and its change that day.
+- **Prices** are the closes of December 23, 2026. The candles are Yahoo Finance’s one-minute prices, joined into five-minute ones.
+- **Contracts** are modelled in [lib/chain.ts](lib/chain.ts). It takes how strongly each price stood out at 10:08 that morning, rounded to a scale of 10, and works back to option contracts that give that pattern. Dollar amounts and contract counts are GammaBoard's own estimates.
 
 To load your own, use a CSV with `strike`, `type` and `open_interest`. `expiry` (`0dte`, `weekly`, `monthly`, `quarterly` or a number of days) and `iv` are optional.
 

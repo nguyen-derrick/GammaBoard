@@ -17,12 +17,12 @@ import { PullTable } from "./pull-table";
 import { Readout, twins } from "./readout";
 import { SourceNote } from "./source-note";
 import type { TickerId } from "@/lib/chain";
-import { MORNING } from "@/lib/candles";
+import { DAY } from "@/lib/candles";
 import { change, readDrawings, undo, type Drawing, type Range, type Sketch } from "@/lib/drawing";
 import { agreementText, frame } from "@/lib/field";
 import { strongest, type MarketView } from "@/lib/heatmap";
 
-const DRAWINGS = "gammaboard-drawings-2";
+const DRAWINGS = "gammaboard-drawings-3";
 
 const startOn = (m: MarketView): Pick => ({ market: m.id, strike: strongest(m)?.strike ?? 0, column: "total" });
 
@@ -46,7 +46,7 @@ export function Board() {
   // The chart and the boards share one scale, so moving the chart moves them all.
   const [held, setHeld] = useState<Range | null>(null);
   useEffect(() => setHeld(null), [imported, playing]);
-  const wide = held ?? frame(markets, MORNING);
+  const wide = held ?? frame(markets, DAY);
   // Follow the price when a move takes it out of view.
   const y = { lo: Math.min(wide.lo, move - 0.1), hi: Math.max(wide.hi, move + 0.1) };
 

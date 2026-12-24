@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { modelChain, TICKERS, type ExpiryFilter, type TickerId } from "@/lib/chain";
-import { HISTORY, MORNING, movedCandles, type Candle } from "@/lib/candles";
+import { HISTORY, DAY, movedCandles, type Candle } from "@/lib/candles";
 import { middleStrike } from "@/lib/csv";
 import type { ChainRow } from "@/lib/gex";
 import { buildView, DAY_MOVE, OWN_MOVE, type MarketView } from "@/lib/heatmap";
@@ -23,7 +23,7 @@ interface ChainState {
   /** how far and how finely the price can be moved */
   reach: { limit: number; step: number };
   playing: boolean;
-  /** the morning so far, then any candles drawn by moving the price */
+  /** the day so far, then any candles drawn by moving the price */
   candles: Candle[];
   /** rows imported from CSV, replaces the day's markets when set */
   imported: ImportedChain | null;
@@ -31,7 +31,7 @@ interface ChainState {
   setTicker: (t: TickerId) => void;
   setExpiryFilter: (f: ExpiryFilter) => void;
   setMove: (pct: number) => void;
-  /** plays the morning again, minute by minute */
+  /** plays the day again, candle by candle */
   replay: () => void;
   stop: () => void;
   setImported: (i: ImportedChain | null) => void;
@@ -42,15 +42,15 @@ interface ChainState {
 
 const Ctx = createContext<ChainState | null>(null);
 
-/** One minute of the morning takes this long to replay. */
-const MINUTE_MS = 150;
+/** One candle takes this long to replay, so the whole day takes about eight seconds. */
+const CANDLE_MS = 100;
 const TICKER_IDS = Object.keys(TICKERS) as TickerId[];
 
 export function ChainProvider({ children }: { children: ReactNode }) {
   const [ticker, setTicker] = useState<TickerId>("SPX");
   const [expiryFilter, setExpiryFilterRaw] = useState<ExpiryFilter>("all");
   const [move, setMoveRaw] = useState(0);
-  const [minutes, setMinutes] = useState(HISTORY);
+  const [shown, setShown] = useState(HISTORY);
   const [playing, setPlaying] = useState(false);
   const [imported, setImportedRaw] = useState<ImportedChain | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -66,7 +66,7 @@ export function ChainProvider({ children }: { children: ReactNode }) {
 
   const setMove = (pct: number) => {
     halt();
-    setMinutes(HISTORY);
+    setShown(HISTORY);
     const tidy = Math.round(pct / reach.step) * reach.step;
     setMoveRaw(Math.round(Math.max(-reach.limit, Math.min(reach.limit, tidy)) * 100) / 100);
   };
@@ -95,18 +95,18 @@ export function ChainProvider({ children }: { children: ReactNode }) {
 
   const replay = () => {
     halt();
-    let minute = 0;
+    let count = 0;
     setPlaying(true);
     const next = () => {
-      minute += 1;
-      setMinutes(minute);
-      setMoveRaw(Math.round(MORNING[minute - 1].close * 100) / 100);
-      if (minute === HISTORY) halt();
+      count += 1;
+      setShown(count);
+      setMoveRaw(Math.round(DAY[count - 1].close * 100) / 100);
+      if (count === HISTORY) halt();
     };
     next();
-    timer.current = setInterval(next, MINUTE_MS);
+    timer.current = setInterval(next, CANDLE_MS);
   };
-  const candles = useMemo(() => (minutes < HISTORY ? MORNING.slice(0, minutes) : [...MORNING, ...movedCandles(move)]), [minutes, move]);
+  const candles = useMemo(() => (shown < HISTORY ? DAY.slice(0, shown) : [...DAY, ...movedCandles(move)]), [shown, move]);
 
   const value: ChainState = {
     ticker,

@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://gammaboard.vercel.app"),
   ...pageMeta(
     "Where Calls and Puts Pull the Market",
-    "A price chart, three gamma heatmaps and a 2027 forecast by Derrick Nguyen, explained in plain language."
+    "A price chart, three gamma heatmaps and a forecast through 2028 by Derrick Nguyen, explained in plain language."
   ),
 };
 

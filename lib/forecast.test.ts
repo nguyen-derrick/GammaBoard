@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { about, backtest, chanceAbove, CHECKED, MONTHS, outlook, pastMonths, TODAY } from "./forecast";
+import { about, backtest, chanceAbove, EXPIRIES, outlook, PAST, pastMonths, target, TODAY } from "./forecast";
 import { PRICES, VIX } from "./history";
 
 describe("the history", () => {
@@ -11,13 +11,13 @@ describe("the history", () => {
 });
 
 describe("outlook", () => {
-  it("starts at today's price and widens every month", () => {
+  it("starts at today's price and widens to every expiry", () => {
     expect(outlook(0).middle).toBe(TODAY);
-    const widths = MONTHS.map((_, i) => outlook(i + 1).high - outlook(i + 1).low);
+    const widths = EXPIRIES.map((e) => outlook(e.months).high - outlook(e.months).low);
     widths.slice(1).forEach((w, i) => expect(w).toBeGreaterThan(widths[i]));
   });
   it("keeps its numbers in order", () => {
-    for (let m = 1; m <= 6; m++) {
+    for (const { months: m } of EXPIRIES) {
       const o = outlook(m);
       expect([o.low, o.innerLow, o.middle, o.innerHigh, o.high]).toEqual([o.low, o.innerLow, o.middle, o.innerHigh, o.high].sort((a, b) => a - b));
     }
@@ -28,7 +28,23 @@ describe("outlook", () => {
   });
   it("gives the June figures shown on the page", () => {
     const june = outlook(6);
-    expect([june.low, june.middle, june.high].map(about)).toEqual(["6,810", "7,760", "8,300"]);
+    expect([june.low, june.middle, june.high].map(about)).toEqual(["6,960", "7,810", "8,290"]);
+  });
+});
+
+describe("expiry targets", () => {
+  it("are round prices close to the middle path", () => {
+    for (const e of EXPIRIES) {
+      const o = outlook(e.months);
+      expect(target(o) % 100).toBe(0);
+      expect(Math.abs(target(o) - o.middle)).toBeLessThanOrEqual(50);
+      expect(target(o)).toBeGreaterThan(o.low);
+      expect(target(o)).toBeLessThan(o.high);
+    }
+  });
+  it("give the figures shown on the page", () => {
+    const on = (iso: string) => target(outlook(EXPIRIES.find((e) => e.iso === iso)!.months));
+    expect(["2027-01-15", "2027-02-19", "2027-06-17", "2027-12-17", "2028-12-15"].map(on)).toEqual([7500, 7600, 7800, 8100, 8700]);
   });
 });
 
@@ -46,14 +62,13 @@ describe("chanceAbove", () => {
 
 describe("backtest", () => {
   it("lands in the likely range about as often as it should", () => {
-    for (let m = 1; m <= 6; m++) {
+    for (const m of [1, 3, 6, 12, 18, 24]) {
       const { inside } = backtest(m);
       expect(inside).toBeGreaterThan(0.75);
       expect(inside).toBeLessThan(0.85);
     }
   });
-  it("matches the result printed on the page", () => {
-    const six = backtest(6);
-    expect({ checks: six.checks, inside: Math.round(six.inside * 100) }).toEqual(CHECKED);
+  it("matches the share printed on the page", () => {
+    for (const m of [6, 12, 24]) expect(Math.round(backtest(m).inside * 10)).toBe(PAST.range);
   });
 });
