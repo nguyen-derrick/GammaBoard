@@ -4,6 +4,8 @@ A price chart to draw on, with three gamma heatmaps beside it on the same scale 
 
 **Live:** https://gammaboard.vercel.app
 
+![GammaBoard's main page: S&P 500 candles for the day with the Call Wall at 7,330 and the Put Wall at 7,345, beside heatmaps for the S&P 500, SPY and QQQ joined by a blue band](docs/images/board.png)
+
 It opens on the full trading day of December 23, 2026 in the S&P 500, SPY and QQQ. Prices are real, contracts are modelled. It is for learning, not financial advice.
 
 ## What It Does
@@ -11,12 +13,18 @@ It opens on the full trading day of December 23, 2026 in the S&P 500, SPY and QQ
 - **Price Chart** (home): S&P 500 candles, one every five minutes from 9:30 AM to 4 PM, with the Call Wall, Put Wall, high, low and yesterday’s close labelled. Drag to pan, pinch or use the buttons to zoom.
 - **Forecast Through 2028**: an estimate for each monthly options expiry (OpEx) from January 15, 2027 to December 15, 2028: a target, a likely range and the odds of ending above or below any price. Drag the price or change the expected swings.
 - **Drawing Tools**: Line, Level, Box and Draw, with move, delete and undo. A drawn level snaps to the marked levels and crosses all three boards. Drawings are saved in the browser.
+
+  ![The price chart with a box, a trend line and a level at 7,395 drawn on it; the level carries on across all three heatmaps](docs/images/drawing.png)
+
 - **Three Boards**: the S&P 500, SPY and QQQ on the chart's own scale, in percent from the starting price. Blue is where calls lead, which tends to slow moves. Orange is where puts lead, which may speed them up.
 - **Agreement**: when a level sits at the same distance in all three markets, a band joins it across the page.
 - **Replay the Day** plays the candles again in about eight seconds, while all three boards recalculate. All three markets follow the S&P 500’s percent move during a replay, and end on their own real closes.
 - **One price line** crosses all three markets. Drag it or use the arrow keys to see what a different price would do.
 - **Any cell** explains itself in one sentence, with its pull, its distance from the price and its open contracts, and lights up its match in the other markets.
 - **Any market opens up close**, with every column, a price ladder and its three main levels.
+
+  ![The S&P 500 up close: the pull at each price by time left, and a price ladder marking the Put Wall, Tipping Point and Call Wall](docs/images/up-close.png)
+
 - **Running Total**: the pull at every price added up from lowest to highest.
 - **Learn**: three short ideas and a plain-words glossary.
 - **Use Your Own Data**: paste or load a CSV of real option contracts. It stays in the browser.
@@ -57,6 +65,8 @@ The Running Total page also marks where the simple sum crosses zero. That is a q
 ## How the Forecast Works
 
 The method is in [lib/forecast.ts](lib/forecast.ts). It gives a range, not a prediction.
+
+![The forecast with January 15, 2027 picked: a target near 7,500, a likely range of 7,260 to 7,670, a chart with every month of 2026 labelled, and a card for each 2027 expiry date](docs/images/forecast.png)
 
 1. For every month since January 1990, measure how far the S&P 500 moved over the next one to 24 months.
 2. Divide each move by the swing the VIX expected at the time, so calm and nervous years can be compared.

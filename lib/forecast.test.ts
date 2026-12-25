@@ -10,6 +10,16 @@ describe("the history", () => {
   });
 });
 
+describe("this year by month", () => {
+  it("matches the average of each month's real daily closes in 2026", () => {
+    // Worked out from Yahoo Finance daily closes, January to November.
+    const real = [6929.1, 6893.8, 6654.4, 6957.0, 7412.6, 7450.0, 7481.3, 7711.3, 7669.4, 7726.7, 7390.2];
+    const year = pastMonths(11);
+    expect(year.map((m) => m.price)).toEqual(real);
+    expect([year[0].label, year[10].label, year[0].year]).toEqual(["Jan", "Nov", 2026]);
+  });
+});
+
 describe("outlook", () => {
   it("starts at today's price and widens to every expiry", () => {
     expect(outlook(0).middle).toBe(TODAY);
