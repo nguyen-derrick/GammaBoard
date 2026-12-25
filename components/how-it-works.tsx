@@ -9,7 +9,7 @@ const SHARED: [string, string][] = [
 ];
 const TODAY: [string, string][] = [
   ["Look for Agreement", "The chart and all three boards share one scale, so matching levels join into a band. SPY follows the S&P 500, so QQQ is the real second opinion."],
-  ["Look Ahead", "Every six months since 1990 is compared with the swings the VIX expected at the time. That gives a range for 2027, not a promise."],
+  ["Look Ahead", "Every six months since 1990 is compared with the swings the VIX expected at the time. That gives a range through 2028, not a promise."],
 ];
 const OWN: [string, string] = ["Read the Levels", "The Call Wall and Put Wall are where moves may slow down or speed up. Drag the price to watch the pull change."];
 
