@@ -394,6 +394,15 @@ details.gb-more > summary:hover { text-decoration: underline; }
 .fc-day em { padding: 2px 10px 3px; border-radius: 99px; background: var(--brand-soft); color: var(--brand); font-size: 13px; font-style: normal; font-weight: 600; letter-spacing: 0; }
 .fc-day p { margin: 3px 0 0; font-size: 16px; line-height: 1.5; color: var(--s-dim); }
 .fc-day b { color: var(--s-ink); font-weight: 650; }
+.fc-year-so-far { margin-top: 14px; padding: 14px 16px 15px; border-radius: 14px; background: var(--s-well); }
+.fc-year-so-far h3 { font-size: 16px; font-weight: 660; letter-spacing: -0.01em; }
+.fc-year-so-far ol { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; margin: 9px 0 0; padding: 0; list-style: none; }
+.fc-year-so-far li span { display: block; font-size: 13.5px; color: var(--s-dim); white-space: nowrap; }
+.fc-year-so-far li b { font-size: 16px; font-weight: 650; }
+.fc-year-so-far li[data-now] b { color: var(--brand); }
+.fc-year-so-far p { margin: 8px 0 0; font-size: 14px; color: var(--s-dim); }
+@media (max-width: 900px) { .fc-year-so-far ol { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .fc-year-so-far ol { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .fc-years { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
 .fc-years legend { float: left; margin: 0; font-size: 15px; font-weight: 600; color: var(--s-ink); }
 .fc-odds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 18px; }

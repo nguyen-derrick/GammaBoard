@@ -38,7 +38,11 @@ export function Forecast() {
   const day = EXPIRIES[month - 1];
   const now = past.length;
   const slot = plotW / (now + COUNT + 1);
-  const x = (i: number) => (i + 0.5) * slot;
+  // On wide screens, past months get enough width for a number on each one. The months ahead share the rest.
+  const wide = plotW >= 760 && back <= 12;
+  const pastSlot = wide ? Math.max(slot, 41) : slot;
+  const nextSlot = (plotW - pastSlot * (now + 0.5)) / (COUNT + 0.5);
+  const x = (i: number) => (i <= now ? (i + 0.5) * pastSlot : (now + 0.5) * pastSlot + (i - now) * nextSlot);
 
   const lows = [...past.map((p) => p.price), ...ahead.map((o) => o.low)];
   const highs = [...past.map((p) => p.price), ...ahead.map((o) => o.high)];
@@ -57,8 +61,8 @@ export function Forecast() {
   const fan = (top: "high" | "innerHigh", bottom: "low" | "innerLow") =>
     `M${ahead.map((o, m) => `${x(now + m)} ${y(o[top])}`).join("L")}L${ahead.map((o, m) => `${x(now + m)} ${y(o[bottom])}`).reverse().join("L")}Z`;
 
-  // Every month has its number when there is room. Small screens keep the highest, the lowest and the chosen one.
-  const roomy = slot >= 43;
+  // Every past month has its number when there is room. Small screens keep the highest and lowest here, and list the rest below the chart.
+  const roomy = pastSlot >= 41;
   const peak = past.reduce((best, p, i) => (p.price > past[best].price ? i : best), 0);
   const dip = past.reduce((best, p, i) => (p.price < past[best].price ? i : best), 0);
   const labelled = past.flatMap((p, i) => {
@@ -126,7 +130,7 @@ export function Forecast() {
               {Math.abs(y(t) - markY) > 26 && <text x={plotW + 10} y={y(t) + 4.5}>{formatLevel(t)}</text>}
             </g>
           ))}
-          <rect className="fc-pick" x={x(now + month) - slot / 2} width={slot} y={TOP - 6} height={plotH + 32} rx={8} />
+          <rect className="fc-pick" x={x(now + month) - nextSlot / 2} width={nextSlot} y={TOP - 6} height={plotH + 32} rx={8} />
           {(["up", "down"] as const).map((side) => (
             <g key={side} clipPath={`url(#fc-${side})`} className="fc-fan" data-side={side}>
               <path d={fan("high", "low")} />
@@ -142,7 +146,7 @@ export function Forecast() {
           <text className="fc-num" data-now="" x={x(now) - (roomy ? 0 : slot < 14 ? 11 : -7)} y={y(TODAY) + 27} textAnchor={roomy ? "middle" : "end"}>{formatLevel(TODAY)}</text>
           {ahead.slice(1).map((o, k) => {
             const on = month === k + 1;
-            return (on || slot >= 20 || EXPIRIES[k].quarterly) && (
+            return (on || nextSlot >= 20 || EXPIRIES[k].quarterly) && (
               <circle key={k} className="fc-dot" data-ahead="" data-big={EXPIRIES[k].quarterly || undefined} cx={x(now + k + 1)} cy={y(o.middle)} r={on ? 6 : 4} />
             );
           })}
@@ -150,7 +154,7 @@ export function Forecast() {
           <text className="fc-num" {...chosenAt} y={y(chosen.high) - 8}>{about(chosen.high)}</text>
           <text className="fc-num" {...chosenAt} y={y(chosen.low) + 18}>{about(chosen.low)}</text>
           {[...past, { label: "Dec", year: 2026 }, ...EXPIRIES.map((e) => ({ label: e.short.slice(0, 3), year: e.year }))].map((m, i) => {
-            const every = EVERY.find((n) => n * slot >= 34) ?? 12;
+            const every = EVERY.find((n) => n * (i < now ? pastSlot : nextSlot) >= 34) ?? 12;
             const show = (i - now) % every === 0;
             const newYear = i === 0 || m.label === "Jan";
             return (
@@ -160,7 +164,7 @@ export function Forecast() {
               </g>
             );
           })}
-          {EXPIRIES.map((e, k) => <rect key={e.iso} className="fc-tap" x={x(now + k + 1) - slot / 2} width={slot} y={0} height={H} onClick={() => setMonth(k + 1)} />)}
+          {EXPIRIES.map((e, k) => <rect key={e.iso} className="fc-tap" x={x(now + k + 1) - nextSlot / 2} width={nextSlot} y={0} height={H} onClick={() => setMonth(k + 1)} />)}
         </svg>
         <button
           type="button" role="slider" className="fc-knob num" style={{ top: markY }} {...hold} onKeyDown={onKey}
@@ -168,6 +172,15 @@ export function Forecast() {
         >
           <DotsSixVertical size={16} weight="bold" aria-hidden />{formatLevel(mark)}
         </button>
+      </div>
+
+      <div className="fc-year-so-far">
+        <h3>The S&P 500 in {START_LABEL.slice(-4)}</h3>
+        <ol>
+          {pastMonths(11).map((p) => <li key={p.label}><span>{p.label}</span><b className="num">{formatLevel(p.price)}</b></li>)}
+          <li data-now=""><span>{START_LABEL.slice(0, 3)} {START_LABEL.match(/\d+/)?.[0]}</span><b className="num">{formatLevel(TODAY)}</b></li>
+        </ol>
+        <p>January to November are monthly averages. The last one is that day’s close.</p>
       </div>
 
       <fieldset className="gb-pick fc-years">
